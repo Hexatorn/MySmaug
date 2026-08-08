@@ -1027,12 +1027,16 @@ Fioletowym nadal renderuje się jak Jasny. Przyczyna sprawdzona w źródle CSS A
 nie `-color-accent-*`. Fioletowy w `styles.css:197-202` nadpisuje wyłącznie zmienne akcentu —
 żadna z nich nie jest przez domyślny wygląd `Alert`a używana, więc sam mechanizm kopiowania
 (poprawny) nie mógł dać widocznej różnicy. Ten sam wzorzec co title-bar/status-bar: AtlantaFX nie
-robi tego samodzielnie, trzeba jawnie nadpisać `-fx-background-color`. Naprawa: `styles.css:288-296`,
-reguła `.theme-fioletowy .dialog-pane:header > .header-panel` (tym samym odcieniem
-`derive(-color-accent-emphasis, -18%)` co title-bar/status-bar), celowo generyczna na `:header` —
-obejmie każdy przyszły dialog z nagłówkiem, nie tylko `ErrorDialog`. Bez nowego testu
-automatycznego — kolor/kontrast to jedyny rodzaj weryfikacji, który plan świadomie zostawia
-przeglądowi na żywo (`## Testing Strategy` → „Czego świadomie nie testujemy automatycznie").
+robi tego samodzielnie, trzeba jawnie nadpisać `-fx-background-color`. Naprawa: `styles.css:297-303`,
+reguła `.dialog-pane.theme-fioletowy:header > .header-panel` (selektor złożony, bez spacji —
+jedyna forma, która mogła zadziałać, bo `ErrorDialog` dokleja klasę `theme-` wprost na węzeł
+`DialogPane`, nie na jakimś jego przodku; poprawka zapisu wynika z impl-review Fazy 6, patrz
+`reviews/impl-review-phase-6.md` F3 — pierwotny zapis tego akapitu cytował błędnie selektor
+potomka), tym samym odcieniem `derive(-color-accent-emphasis, -18%)` co title-bar/status-bar,
+celowo generyczna na `:header` — obejmie każdy przyszły dialog z nagłówkiem, nie tylko
+`ErrorDialog`. Bez nowego testu automatycznego — kolor/kontrast to jedyny rodzaj weryfikacji,
+który plan świadomie zostawia przeglądowi na żywo (`## Testing Strategy` → „Czego świadomie nie
+testujemy automatycznie").
 
 **Trzecie doprecyzowanie (2026-08-08): fałszywa zieleń — test nie odzwierciedlał produkcji.**
 Poprawka CSS z drugiego doprecyzowania nie pomogła na żywej aplikacji — dalej Jasny. Przyczyna:
@@ -1173,6 +1177,28 @@ domknięcia przy realnym starcie tej fazy — tu zapisana jest **decyzja o zakre
 gotowy projekt API.
 
 ### Changes Required
+
+#### 0. Izolacja testowa handlera (krok wstępny, przed punktem 1)
+
+**File**: `src/main/java/hexatorn/mysmaug/logging/ExceptionHandler.java`
+
+**Intent**: Domknąć znalezisko F2 z impl-review Fazy 6 (`reviews/impl-review-phase-6.md`),
+zanim ta faza zacznie realnie wołać `HANDLER_WYJATKOW` w testach. `HANDLER_WYJATKOW`
+w `MySmaugApplication` to jedna, dzielona `static` instancja; `createShellScene()`
+nadpisuje jej odbiorniki przy każdym wywołaniu. W produkcji nieszkodliwe (`start()`
+woła raz), ale `StanLogowaniaTest` (TestFX, punkt 3 niżej) będzie pierwszym testem w
+tym repo, który realnie ćwiczy `HANDLER_WYJATKOW` przez `createShellScene()` zamiast
+wołać komponent wprost — bez resetu stanu `pokazaneKlasy` i zarejestrowanych
+odbiorników mogłyby przeciekać między przebiegami testów (np. stłumiony dialog w
+jednym teście gasi go w kolejnym, który tej samej klasy wyjątku się spodziewa).
+
+**Contract**: Pakietowo-prywatna metoda resetu w `ExceptionHandler` (np.
+`zresetujDlaTestu()`) czyszcząca `pokazaneKlasy` i zerująca zarejestrowane
+odbiorniki. Wołana z `@BeforeEach`/`@AfterEach` w `ShellTest`/`StanLogowaniaTest`
+wszędzie tam, gdzie test dotyka `HANDLER_WYJATKOW` (nie dotyczy testów wołających
+`ErrorDialog.zbuduj` czy `ExceptionHandler` wprost, jak dziś w Fazie 6 — te mają
+własne, świeże instancje). Realizacja **przed** punktem 1 tej fazy, żeby
+`StanLogowaniaTest` od razu powstawał na czystym stanie.
 
 #### 1. Sonda zapisywalności
 
@@ -1339,6 +1365,15 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
   pasek tytułu dla okien `Alert`/`Dialog`, spójny z paskiem tytułu głównego okna. Dziś
   (Faza 6) dialog błędu ma natywny pasek Windows — zaakceptowana granica, patrz aneks
   Fazy 6 „Zaakceptowana granica". Nie należy do F-02 ani do żadnej dziś nazwanej zmiany.
+- **Zaparkowane przy impl-review Fazy 6 (2026-08-08):** kontrakt punktu 3 Fazy 6
+  wymienia własność (e) — bezpieczeństwo `ExceptionHandler.pokazaneKlasy` przy wielu
+  wątkach — ale żaden test jej nie dowodzi (dowiedzione wyłącznie inspekcją kodu:
+  `ConcurrentHashMap.newKeySet()` + atomowe `add`). Decyzja usera: nie pisać testu
+  współbieżności teraz — `grep` po `src/main` nie znalazł żadnego wątku w tle
+  (`new Thread`/`ExecutorService`/`CompletableFuture`), więc scenariusz nie ma dziś
+  realnego producenta. Dopisać test współbieżności, gdy aplikacja faktycznie zacznie
+  spawnować wątki robocze (prawdopodobny kandydat: operacje na bazie w **F-03** albo
+  późniejszym slice'u).
 
 ## References
 
