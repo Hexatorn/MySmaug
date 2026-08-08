@@ -953,6 +953,117 @@ Nieobsłużony wyjątek przestaje być widoczny tylko w logu: użytkownik dostaj
 dialog ze zwijanym stacktrace'em. Z tłumieniem „raz na typ wyjątku w sesji", bez
 którego błąd w pętli zdarzeń zablokowałby aplikację skuteczniej niż sam błąd.
 
+### Aneks (2026-08-08): testy rozbite na trzy warstwy zamiast jednego `DialogBleduTest`
+
+Kontrakt punktu 3 poniżej zakładał jeden plik TestFX (`DialogBleduTest` →
+`ErrorDialogTest` per mapowanie nazw z aneksu Fazy 1) dowodzący wszystkich pięciu
+kryteriów realnym oknem `Alert` i lookupem po drzewie scen. Decyzja usera przy
+starcie Fazy 6, po sprawdzeniu API TestFX 4.0.18 przez `ctx7` (brak gotowego
+wzorca na asercje po treści `Alert`/`DialogPane`, tylko ogólny lookup po wszystkich
+oknach — kruche): rozbić na trzy testowalne warstwy, zgodnie z lekcją
+*„Domknij czerwień nowego modułu przed wpięciem go w istniejący kod"*
+(`lessons.md:103-108`).
+
+1. **Budowa dialogu** (`ErrorDialog.zbuduj`) — czysta metoda zwracająca `Alert`
+   bez pokazywania. Test w `ShellTest` (rozbudowa istniejącej klasy, ten sam wzorzec
+   co aneks Fazy 5 — bez nowego pliku), asercje wprost na zwróconym obiekcie
+   (`contentText`, węzeł stacktrace'u w `expandableContent`), bez CSS-selektorów po
+   scenie. Wymaga `@Tag("ui")` — konstrukcja `Alert` potrzebuje żywego toolkitu
+   JavaFX, ale nie pokazywania okna.
+2. **Tłumienie** (`ExceptionHandler`) — logika stanu (zbiór klas już pokazanych w
+   sesji) testowana **bez UI**, w istniejącym `ExceptionHandlerTest`, przez odbiornik
+   `Consumer<Throwable>` wzorem już istniejącego `odbiornikKomunikatow` z Fazy 5.
+   Trzy testy: pierwszy wyjątek wywołuje odbiornik, powtórka tej samej klasy nie
+   wywołuje odbiornika (ale log rośnie), wyjątek innej klasy wywołuje odbiornik
+   ponownie.
+3. **Realne pokazanie na ekranie** — pozostaje w kryteriach **manualnych** (6.10),
+   tak jak dotąd; brak automatycznego testu na widoczność/zniknięcie okna.
+
+Skutek dla `## Progress`: kryteria 6.3-6.7 czytaj przez to mapowanie — dowód leży
+w `ShellTest` (budowa dialogu, stacktrace) i `ExceptionHandlerTest` (tłumienie,
+zapis mimo tłumienia, inna klasa), nie w odrębnym `ErrorDialogTest`.
+
+### Aneks (2026-08-08): dialog nie dziedziczył motywu — usterka wykryta przy weryfikacji manualnej 6.10
+
+Weryfikacja manualna na żywej aplikacji (Fioletowy) pokazała, że okno błędu renderuje
+się jako Jasny, nie Fioletowy. Przyczyna: `Alert` ma własną, odrębną scenę — `ErrorDialog.zbuduj`
+nie podpinał do niej ani `styles.css`, ani klasy `theme-fioletowy` nakładanej przez `ThemeManager`
+na root głównej sceny. Dla Ciemnego (Dracula) usterka była niewidoczna, bo to osobny, kompletny
+user-agent stylesheet nakładany globalnie (`Application.setUserAgentStylesheet`) — działa
+niezależnie od sceny. Fioletowy dzieli bazowy user-agent stylesheet z Jasnym (PrimerLight) i różni
+się wyłącznie nadpisaniem zmiennych CSS pod selektorem `.theme-fioletowy` (`styles.css:197-202`)
+zdefiniowanym w arkuszu, którego dialog nie miał podpiętego — stąd wyglądał identycznie jak Jasny.
+
+**Naprawa, zgodnie z lekcją `lessons.md:19-24`:** `ErrorDialog.zbuduj`/`pokaz` dostają dodatkowy
+parametr — główną scenę shella. Kopiują na `DialogPane` dialogu: klasy stylu zaczynające się od
+`theme-` z roota głównej sceny oraz jej listę arkuszy stylów. Ponieważ nadpisanie Fioletowego to
+zmienne CSS (nie reguły na konkretnych selektorach komponentów), samo podpięcie arkusza i klasy
+wystarcza — AtlantaFX-owy skin `Alert`a, który już referencjonuje zmienne `-color-accent-*`,
+podchwytuje fiolet automatycznie, bez pisania nowych reguł w `styles.css`.
+
+Test-first: nowy test w `ShellTest` dowodzi mechanizmu (arkusz `styles.css` obecny na
+`DialogPane` zbudowanego dialogu), nie efektu wizualnego — zgodnie z `test-plan.md` §7,
+wygląd weryfikuje wyłącznie przegląd na żywo.
+
+**Doprecyzowanie (2026-08-08, w trakcie tej samej tury):** pierwsza wersja testu sprawdzała
+twardo wpisany literał `"theme-fioletowy"`. Pytanie usera — czy test wykryłby brak przeniesienia
+motywu, gdyby w przyszłości doszedł kolejny (np. „czerwony") — obnażyło słabość: literał
+dowodziłby mechanizmu tylko dla jednej, znanej dziś nazwy. Test przerobiony na
+`dialogBleduMaIdentycznyMotywJakOknoGlowne`: buduje scenę z **nieznaną z góry** nazwą motywu
+(`"theme-nieznany-" + System.nanoTime()`) i porównuje zestaw klas motywu na `DialogPane` wprost
+z zestawem klas motywu na korzeniu sceny źródłowej (`containsExactlyInAnyOrderElementsOf`, po
+przefiltrowaniu obu stron do prefiksu `theme-` — inaczej własne klasy `Alert`a, np. `dialog-pane`,
+`alert`, `error`, psują porównanie). Dowód, że to faktycznie mocniejszy test: chwilowe zawężenie
+filtra w `ErrorDialog.zbuduj` do twardej listy trzech znanych nazw (symulacja przyszłego,
+błędnego refaktoru) dało czerwień właśnie na tym teście; poprzedni test z literałem
+`"theme-fioletowy"` by tego nie złapał, bo fioletowy nadal byłby na liście.
+
+**Drugie doprecyzowanie (2026-08-08): mechanizm poprawny, ale niewystarczający — brakowało
+reguły CSS.** Weryfikacja manualna 6.10 na żywej aplikacji pokazała, że mimo naprawionego
+mechanizmu (arkusz + klasa motywu podpięte, dowiedzione testem powyżej) okno błędu w motywie
+Fioletowym nadal renderuje się jak Jasny. Przyczyna sprawdzona w źródle CSS AtlantaFX
+(`primer-light.css` z `atlantafx-base-2.1.0.jar`, rozpakowany lokalnie): nagłówek dialogu
+(`.dialog-pane.error > .header-panel`) koloruje się zmiennymi `-color-danger-fg`/`-color-bg-subtle`,
+nie `-color-accent-*`. Fioletowy w `styles.css:197-202` nadpisuje wyłącznie zmienne akcentu —
+żadna z nich nie jest przez domyślny wygląd `Alert`a używana, więc sam mechanizm kopiowania
+(poprawny) nie mógł dać widocznej różnicy. Ten sam wzorzec co title-bar/status-bar: AtlantaFX nie
+robi tego samodzielnie, trzeba jawnie nadpisać `-fx-background-color`. Naprawa: `styles.css:288-296`,
+reguła `.theme-fioletowy .dialog-pane:header > .header-panel` (tym samym odcieniem
+`derive(-color-accent-emphasis, -18%)` co title-bar/status-bar), celowo generyczna na `:header` —
+obejmie każdy przyszły dialog z nagłówkiem, nie tylko `ErrorDialog`. Bez nowego testu
+automatycznego — kolor/kontrast to jedyny rodzaj weryfikacji, który plan świadomie zostawia
+przeglądowi na żywo (`## Testing Strategy` → „Czego świadomie nie testujemy automatycznie").
+
+**Trzecie doprecyzowanie (2026-08-08): fałszywa zieleń — test nie odzwierciedlał produkcji.**
+Poprawka CSS z drugiego doprecyzowania nie pomogła na żywej aplikacji — dalej Jasny. Przyczyna:
+`main-view.fxml:13` podpina `styles.css` atrybutem `stylesheets` na **elemencie roota**
+(`<BorderPane fx:id="root" ... stylesheets="@../styles.css">`), co w FXML mapuje się na
+`Parent.getStylesheets()` — **nie** na `Scene.getStylesheets()`. `ErrorDialog.zbuduj` kopiował
+wyłącznie `glownaScena.getStylesheets()` (poziom sceny), czyli w produkcji listę **pustą**.
+Test `dialogBleduMaIdentycznyMotywJakOknoGlowne` mimo to przechodził, bo scena testowa dopinała
+arkusz ręcznie na poziomie sceny (`scenaTestowa.getStylesheets().add(...)`) — fixture nie
+odzwierciedlał tego, jak realnie wpina go FXML, więc test dawał **fałszywą zieleń** (ta sama
+klasa problemu co lekcja „Obserwacja użytkownika unieważniła punkt" — rozjazd między tym, co
+test sprawdza, a tym, co robi produkcja).
+
+Naprawa test-first: fixture testu przerobiony — arkusz dopinany na `korzenTestowy.getStylesheets()`
+(korzeń, `Parent`), nie na scenie, dokładnie jak `main-view.fxml`. Z tą zmianą test dał czerwień
+(dowód, że rzeczywiście testuje prawdziwą ścieżkę). `ErrorDialog.zbuduj` naprawiony: kopiuje
+arkusze z **obu** miejsc — `glownaScena.getStylesheets()` (gdyby ktoś kiedyś dopiął coś na
+poziomie sceny) i `glownaScena.getRoot().getStylesheets()` (rzeczywiste źródło dziś). Zielono po
+poprawce, dwa kolejne przebiegi całego zestawu potwierdzone.
+
+**Zaakceptowana granica (2026-08-08): natywny pasek tytułu okna `Alert` zostaje jak jest.**
+Po naprawie header-panel, domyślny przycisk i tło treści są spójne z motywem Fioletowym (ten
+sam wzorzec co reszta aplikacji: chrome — sidebar/title-bar/status-bar — jest purpurowe, środek
+okna zostaje jasny). Jedyny pozostały rozjazd: `Alert` ma natywny pasek tytułu Windows
+(`StageStyle.DECORATED`, domyślny) — poza zasięgiem JavaFX CSS, bo rysuje go system, nie
+silnik JavaFX. Naprawa wymagałaby zbudowania własnego okna `UNDECORATED` dla dialogu
+(przeciąganie, przyciski, ostylowanie — analogicznie do głównego okna z F-05) — nowy podsystem
+nienazwany ani w tym planie, ani w roadmapie. Decyzja usera: zostaje jako znana, zaakceptowana
+granica; temat zaparkowany do realizacji później, prawdopodobnie po etapie MVP — **nie** wchodzi
+do tej zmiany ani do żadnej nazwanej dziś przyszłej zmiany.
+
 ### Changes Required
 
 #### 1. Dialog błędu
@@ -1224,6 +1335,10 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
   regułę procesową *„w każdym slice decydujemy jawnie, czy wnosi coś do logowania,
   i decydujemy o testach"*. To konwencja dla całej reszty roadmapy, nie deliverable
   F-02, więc jej domem jest `context/foundation/lessons.md`.
+- **Nienazwana przyszła zmiana, prawdopodobnie po MVP:** własny (custom, `UNDECORATED`)
+  pasek tytułu dla okien `Alert`/`Dialog`, spójny z paskiem tytułu głównego okna. Dziś
+  (Faza 6) dialog błędu ma natywny pasek Windows — zaakceptowana granica, patrz aneks
+  Fazy 6 „Zaakceptowana granica". Nie należy do F-02 ani do żadnej dziś nazwanej zmiany.
 
 ## References
 
@@ -1348,21 +1463,25 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 
 #### Automated
 
-- [ ] 6.1 Kompilacja przechodzi: `./mvnw.cmd -q compile`
-- [ ] 6.2 Cały zestaw testów zielony: `./mvnw.cmd test`
-- [ ] 6.3 `DialogBleduTest` dowodzi pokazania dialogu przy pierwszym wyjątku
-- [ ] 6.4 `DialogBleduTest` dowodzi, że powtórka tej samej klasy nie pokazuje dialogu
-- [ ] 6.5 `DialogBleduTest` dowodzi, że powtórka trafia do logu mimo stłumienia
-- [ ] 6.6 `DialogBleduTest` dowodzi pokazania dialogu dla innej klasy wyjątku
-- [ ] 6.7 `DialogBleduTest` dowodzi obecności stacktrace'u w treści rozszerzonej
+- [x] 6.1 Kompilacja przechodzi: `./mvnw.cmd -q compile` — 3278ead
+- [x] 6.2 Cały zestaw testów zielony: `./mvnw.cmd test` — 3278ead — 39/39, w tym 8 w `ShellTest`
+      (poprawka dziedziczenia motywu z aneksu Fazy 6 dołożyła jeden test)
+- [x] 6.3 `DialogBleduTest` dowodzi pokazania dialogu przy pierwszym wyjątku — dowód w `ExceptionHandlerTest.pierwszyWyjatekDanejKlasyWywolujeOdbiornikBledu` (patrz aneks Fazy 6) — 3278ead
+- [x] 6.4 `DialogBleduTest` dowodzi, że powtórka tej samej klasy nie pokazuje dialogu — dowód w `ExceptionHandlerTest.powtorkaTejSamejKlasyNieWywolujeOdbiornikaBleduAleTrafiaDoLoga` (patrz aneks Fazy 6) — 3278ead
+- [x] 6.5 `DialogBleduTest` dowodzi, że powtórka trafia do logu mimo stłumienia — dowód w tym samym teście co 6.4 (patrz aneks Fazy 6) — 3278ead
+- [x] 6.6 `DialogBleduTest` dowodzi pokazania dialogu dla innej klasy wyjątku — dowód w `ExceptionHandlerTest.wyjatekInnejKlasyWywolujeOdbiornikBleduPonownie` (patrz aneks Fazy 6) — 3278ead
+- [x] 6.7 `DialogBleduTest` dowodzi obecności stacktrace'u w treści rozszerzonej — dowód w `ShellTest.dialogBleduZawieraKomunikatSciezkeLoguIStacktrace` (patrz aneks Fazy 6) — 3278ead
 
 #### Manual
 
-- [ ] 6.8 Inscenizacja czerwieni — przed tłumieniem pojawia się drugi dialog
-- [ ] 6.9 Dwa zielone przebiegi pod rząd dla testów UI
-- [ ] 6.10 Przegląd na żywej aplikacji — dialog czytelny w trzech motywach, stacktrace kopiowalny
-- [ ] 6.11 Wymuszony błąd w pętli nie produkuje lawiny okien; log ma wszystkie wystąpienia
-- [ ] 6.12 Komunikat po polsku z diakrytykami, bez żargonu w pierwszej linii
+- [x] 6.8 Inscenizacja czerwieni — przed tłumieniem pojawia się drugi dialog — dowód zastępczy: chwilowe wyłączenie strażnika `pokazaneKlasy.add(...)` (`if (true || ...)`) dało czerwień na `powtorkaTejSamejKlasyNieWywolujeOdbiornikaBleduAleTrafiaDoLoga` (oczekiwano 1 wywołania, dostano 2); po przywróceniu strażnika zielono — patrz aneks Fazy 6 o rozbiciu testów — 3278ead
+- [x] 6.9 Dwa zielone przebiegi pod rząd dla testów UI — `ShellTest` zielony w dwóch kolejnych przebiegach `./mvnw.cmd test` — 3278ead
+- [x] 6.10 Przegląd na żywej aplikacji — dialog czytelny w trzech motywach, stacktrace kopiowalny
+      — potwierdzone po trzech iteracjach naprawy (patrz aneksy Fazy 6: mechanizm kopiowania,
+      reguła CSS nagłówka, źródło arkusza stylów root vs scena). Natywny pasek tytułu Windows
+      zaakceptowany jako znana granica, zaparkowany na później (patrz „Zaakceptowana granica") — 3278ead
+- [x] 6.11 Wymuszony błąd w pętli nie produkuje lawiny okien; log ma wszystkie wystąpienia — 3278ead
+- [x] 6.12 Komunikat po polsku z diakrytykami, bez żargonu w pierwszej linii — 3278ead
 
 ### Phase 7: Dialog o niemożliwości pisania logów
 
