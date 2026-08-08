@@ -1,9 +1,13 @@
 package hexatorn.mysmaug.controller;
 
 import hexatorn.mysmaug.app.MySmaugApplication;
+import hexatorn.mysmaug.logging.ErrorDialog;
 import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
@@ -16,13 +20,17 @@ import org.testfx.framework.junit5.Start;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Testy shella — pokrywają jedyną realną logikę, jaką dziś ma: leniwe ładowanie widoków
- * i przełączanie sekcji, oraz (Faza 5) pasek statusu na dole shella. Celują w ryzyko
- * „cicha regresja GUI: ekran przestaje się ładować po zmianie, wykryte tygodnie później".
+ * i przełączanie sekcji, (Faza 5) pasek statusu na dole shella, oraz (Faza 6) budowę
+ * dialogu błędu {@link ErrorDialog} — bez pokazywania okna, patrz aneks Fazy 6. Celują
+ * w ryzyko „cicha regresja GUI: ekran przestaje się ładować po zmianie, wykryte tygodnie później".
  *
  * <p>Scena budowana przez {@link MySmaugApplication#createShellScene()}, czyli tę samą metodę,
  * której używa produkcja. Test omijający ten punkt pobiegłby inną ścieżką — bez wstrzykniętego
@@ -167,6 +175,81 @@ class ShellTest {
         assertThat(etykietaStatusu(robot).getText())
                 .as("Drugi błąd podczas aktywnego pierwszego nie pokazał najnowszego komunikatu z licznikiem stłumionych")
                 .isEqualTo(drugi + " (+1 wcześniejszych)");
+    }
+
+    @Test
+    void dialogBleduZawieraKomunikatSciezkeLoguIStacktrace(FxRobot robot) {
+        Path plikLogu = Path.of("log", "mysmaug.log");
+        String komunikatWyjatku = "awaria-dialogu-" + System.nanoTime();
+        IllegalStateException wyjatek = new IllegalStateException(komunikatWyjatku);
+
+        Alert[] wynik = new Alert[1];
+        robot.interact(() -> wynik[0] = ErrorDialog.zbuduj(wyjatek, plikLogu, root(robot).getScene()));
+
+        Alert dialog = wynik[0];
+        assertThat(dialog.getAlertType())
+                .as("Dialog błędu powinien być typu ERROR")
+                .isEqualTo(Alert.AlertType.ERROR);
+        assertThat(dialog.getContentText())
+                .as("Treść dialogu nie wskazuje ścieżki pliku logu")
+                .contains(plikLogu.toAbsolutePath().toString());
+
+        Node stacktraceNode = dialog.getDialogPane().getExpandableContent().lookup("#stacktrace-area");
+        assertThat(stacktraceNode)
+                .as("Brak pola ze stacktrace'em w treści rozszerzonej dialogu")
+                .isInstanceOf(TextArea.class);
+        assertThat(((TextArea) stacktraceNode).getText())
+                .as("Stacktrace w dialogu nie zawiera nazwy klasy wyjątku")
+                .contains(IllegalStateException.class.getName())
+                .as("Stacktrace w dialogu nie zawiera komunikatu wyjątku")
+                .contains(komunikatWyjatku);
+    }
+
+    // Na razie jedyne dodatkowe okno to Alert błędu. Jeśli w projekcie pojawią się kolejne
+    // okna typu pop-up (własne Stage, inny Dialog), ten test warto wydzielić do generycznej
+    // klasy testowej przyjmującej okno-pod-testem jako parametr (np. Supplier<Window> albo
+    // sam DialogPane/Scene) — zamiast kopiować tę samą logikę porównania motywu za każdym
+    // razem. Nieimplementowane świadomie — dziś jest tylko jedno takie okno, więc abstrakcja
+    // byłaby przedwczesna.
+    @Test
+    void dialogBleduMaIdentycznyMotywJakOknoGlowne(FxRobot robot) {
+        RuntimeException wyjatek = new IllegalStateException("awaria-motywu-" + System.nanoTime());
+        String arkuszStylow = MySmaugApplication.class.getResource("/hexatorn/mysmaug/styles.css").toExternalForm();
+        // Nazwa spoza znanej trójki (Jasny/Ciemny/Fioletowy) — celowo, żeby dowieść, że mechanizm
+        // kopiuje KAŻDĄ klasę motywu po prefiksie, a nie działa na zaszytej liście trzech znanych
+        // nazw. Test z literałem "theme-fioletowy" nie wykryłby regresji zawężającej filtr do
+        // konkretnych nazw, dopóki fioletowy akurat by się na tej liście znalazł.
+        String nieznanyMotyw = "theme-nieznany-" + System.nanoTime();
+
+        Alert[] wynik = new Alert[1];
+        List<String> motywOknaGlownego = new ArrayList<>();
+        robot.interact(() -> {
+            BorderPane korzenTestowy = new BorderPane();
+            korzenTestowy.getStyleClass().add(nieznanyMotyw);
+            // Arkusz na KORZENIU (Parent.getStylesheets()), nie na scenie — tak realnie wpina go
+            // main-view.fxml przez atrybut stylesheets na elemencie roota. Scena testowa z
+            // arkuszem na Scene.getStylesheets() nie odzwierciedlałaby produkcji i dałaby
+            // fałszywą zieleń (patrz aneks Fazy 6, drugie doprecyzowanie po weryfikacji manualnej).
+            korzenTestowy.getStylesheets().add(arkuszStylow);
+            Scene scenaTestowa = new Scene(korzenTestowy);
+            wynik[0] = ErrorDialog.zbuduj(wyjatek, Path.of("log", "mysmaug.log"), scenaTestowa);
+            motywOknaGlownego.addAll(scenaTestowa.getRoot().getStyleClass().stream()
+                    .filter(klasa -> klasa.startsWith("theme-"))
+                    .toList());
+        });
+
+        Alert dialog = wynik[0];
+        List<String> motywDialogu = dialog.getDialogPane().getStyleClass().stream()
+                .filter(klasa -> klasa.startsWith("theme-"))
+                .toList();
+        assertThat(motywDialogu)
+                .as("Motyw okna błędu rozjechał się z motywem okna głównego — dialog powinien zawsze"
+                        + " nieść dokładnie ten sam zestaw klas motywu co scena, z której powstał,"
+                        + " niezależnie od tego, jak ten motyw się nazywa")
+                .containsExactlyInAnyOrderElementsOf(motywOknaGlownego);
+        assertThat(dialog.getDialogPane().getStylesheets())
+                .as("Dialog błędu nie ma podpiętego arkusza stylów aplikacji — nadpisania motywu nie zadziałają")
+                .contains(arkuszStylow);
     }
 
     private static BorderPane root(FxRobot robot) {

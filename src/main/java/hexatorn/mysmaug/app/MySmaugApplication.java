@@ -2,6 +2,7 @@ package hexatorn.mysmaug.app;
 
 import hexatorn.mysmaug.controller.MainController;
 import hexatorn.mysmaug.logging.Diagnostics;
+import hexatorn.mysmaug.logging.ErrorDialog;
 import hexatorn.mysmaug.logging.ExceptionHandler;
 import hexatorn.mysmaug.logging.LogRotation;
 import hexatorn.mysmaug.tools.ThemeManager;
@@ -61,6 +62,9 @@ public class MySmaugApplication extends Application {
         // Szew status: handler wyjątków wypycha krótki komunikat na pasek statusu. Ten sam szew
         // obsłuży bufor z Fazy 7 i potwierdzenie zapisu z S-01, bez drugiego mechanizmu.
         HANDLER_WYJATKOW.ustawOdbiornikKomunikatow(controller::pokazBlad);
+        // Szew dialogu (Faza 6): ExceptionHandler decyduje CZY pokazać (tłumienie raz na typ),
+        // ErrorDialog decyduje JAK pokazać. Wołane raz na typ wyjątku w sesji.
+        HANDLER_WYJATKOW.ustawOdbiornikBledu(wyjatek -> ErrorDialog.pokaz(wyjatek, PLIK_LOGU, scene));
         return scene;
     }
 

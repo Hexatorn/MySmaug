@@ -285,3 +285,19 @@
 .theme-fioletowy .status-bar Label {
     -fx-text-fill: white;
 }
+
+/* Nagłówek dialogów (Alert i pochodne) — AtlantaFX koloruje .header-panel zmiennymi
+   -color-danger-fg/-color-bg-subtle, nie -color-accent-*, więc samo nadpisanie zmiennych
+   akcentu (wyżej) nie wystarcza. Ten sam odcień co title-bar/status-bar, generycznie na
+   :header — obejmuje każdy przyszły dialog z nagłówkiem, nie tylko dzisiejszy ErrorDialog.
+   Selektor ZŁOŻONY (.dialog-pane.theme-fioletowy, bez spacji), nie z potomkiem: ErrorDialog
+   nakłada klasę motywu na ten sam węzeł co dialog-pane (DialogPane jest korzeniem własnej
+   sceny dialogu), więc ".theme-fioletowy .dialog-pane" (z potomkiem) nigdy by się nie dopasował
+   — wymagałoby osobnego węzła-przodka z tą klasą, którego tu nie ma. */
+.dialog-pane.theme-fioletowy:header > .header-panel {
+    -fx-background-color: derive(-color-accent-emphasis, -18%);
+}
+
+.dialog-pane.theme-fioletowy:header > .header-panel > .label {
+    -fx-text-fill: white;
+}
