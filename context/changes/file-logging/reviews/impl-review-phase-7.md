@@ -40,7 +40,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Location**: src/main/java/hexatorn/mysmaug/logging/LogRotation.java:112
 - **Detail**: `LocalDateTime.parse` rzuca wyjątek, którego `catch (IOException)` nie łapie (np. `mysmaug-99999999_999999.log`). Dziś ścieżkę zasłania F1; po naprawie F1 stanie się aktywna. Tak samo ucieknie `UncheckedIOException` z iteracji `Files.list`.
 - **Fix**: Test, potem pomijanie nazw, których nie da się sparsować, i obsługa `RuntimeException` w `obrocJesliZaDuzy`.
-- **Decision**: PENDING
+- **Decision**: FIXED — wzorzec nazwy archiwum sprawdza zakresy pól daty i godziny, a `dopasujArchiwum` dodatkowo traktuje nazwę, której nie da się sparsować, jak plik obcy; TODO z `MySmaugApplication` usunięte. Test `LoggingTest.nazwaZNiemozliwaDataNiePrzerywaRotacjiIZostajeNietknieta`: czerwony przed poprawką, zielony po niej. Ogólnej obsługi `RuntimeException` świadomie nie dodano (ukryłaby błędy w kodzie); `UncheckedIOException` z `Files.list` nadal nie jest łapany.
 
 ### F3 — Zwykłe wyjątki sprzed zmontowania okna nie są buforowane
 
