@@ -8,51 +8,158 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
- * Handler nieobsłużonych wyjątków (Faza 4) — domyka kontrakt roadmapy F-02: wyjątek,
- * który nie został obsłużony nigdzie po drodze, trafia do logu zamiast ginąć na
- * nieistniejącej w spakowanej aplikacji konsoli. Bez prezentacji użytkownikowi —
- * dialog należy do Fazy 6.
+ * Handler nieobsłużonych wyjątków: wyjątek, który nie został obsłużony nigdzie po
+ * drodze, trafia do logu zamiast ginąć na nieistniejącej w spakowanej aplikacji
+ * konsoli. Prezentacja użytkownikowi odbywa się przez
+ * zarejestrowane odbiorniki (pasek statusu, dialog).
  *
  * <p>SLF4J przyjmuje {@link Throwable} jako ostatni argument i sam rozwija pełny
  * stacktrace wraz z łańcuchem przyczyn ({@code Caused by:}), więc przyczyna źródłowa
  * trafia do logu bez dodatkowego kodu.
  *
- * <p>Faza 5 dokłada odbiornika krótkiego komunikatu (pasek statusu shella). Rejestracja
- * jest opcjonalna i może przyjść później niż pierwszy wyjątek — stąd sprawdzenie na
- * {@code null} zamiast założenia, że konsument już istnieje.
+ * <p>Rejestracja odbiorników jest opcjonalna i może przyjść później niż pierwszy
+ * wyjątek — stąd sprawdzenie na {@code null} zamiast założenia, że konsument już istnieje.
  */
 public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ExceptionHandler.class);
 
+    /**
+     * Odbiornik krótkiego komunikatu o błędzie (np. paska statusu), {@code null} do czasu
+     * rejestracji.
+     *
+     * <p>{@link Consumer} to interfejs JDK z jedną metodą {@code void accept(T)}: przyjmuje
+     * wartość i coś z nią robi, nic nie zwracając. Ta klasa nie zna tego „czegoś". Woła tylko
+     * {@code odbiornikKomunikatow.accept(komunikat)}, a to, co się wtedy wykona, podaje z zewnątrz
+     * {@code MySmaugApplication.createMainWindowScene()} przez {@link #ustawOdbiornikKomunikatow}
+     * (referencja do metody {@code MainController.pokazBlad}, która wpisuje tekst na pasek
+     * statusu). Dzięki temu {@code ExceptionHandler} nie zależy od JavaFX.
+     *
+     * <p>Pomoc tymczasowa o lambdach: lambda ({@code tekst -> ...}) i referencja do metody
+     * ({@code obiekt::metoda}) to zapis funkcji jako wartości. Kompilator zamienia je na obiekt
+     * implementujący {@code Consumer}, więc klasy z własną metodą {@code accept} nie zobaczysz
+     * w kodzie.
+     */
     private volatile Consumer<String> odbiornikKomunikatow;
+
+    /**
+     * Odbiornik dialogu błędu, {@code null} do czasu rejestracji. Przyjmuje {@link Throwable},
+     * więc obsługuje i prawdziwy wyjątek, i nośnik {@link LoggingState.Failure} (awaria logowania).
+     *
+     * <p>{@link Consumer} to interfejs JDK z jedną metodą {@code void accept(T)}: przyjmuje
+     * wartość i coś z nią robi, nic nie zwracając. Ta klasa nie zna tego „czegoś". Woła tylko
+     * {@code odbiornikBledu.accept(wyjatek)}, a to, co się wtedy wykona, podaje z zewnątrz
+     * {@code MySmaugApplication.createMainWindowScene()} przez {@link #ustawOdbiornikBledu}
+     * (lambda, która zleca wątkowi JavaFX otwarcie {@code ErrorDialog}). Dzięki temu
+     * {@code ExceptionHandler} nie zależy od JavaFX.
+     *
+     * <p>Pomoc tymczasowa o lambdach: lambda ({@code tekst -> ...}) i referencja do metody
+     * ({@code obiekt::metoda}) to zapis funkcji jako wartości. Kompilator zamienia je na obiekt
+     * implementujący {@code Consumer}, więc klasy z własną metodą {@code accept} nie zobaczysz
+     * w kodzie.
+     */
     private volatile Consumer<Throwable> odbiornikBledu;
+    // Bufor per kanał — komunikat/błąd zgłoszony, zanim odpowiedni odbiornik zdążył się
+    // zarejestrować (np. test zapisywalności w MySmaugApplication.init(), gdzie scena JavaFX
+    // jeszcze nie istnieje). Wypychany automatycznie przy najbliższej rejestracji tego kanału.
+    private volatile String zbuforowanyKomunikat;
+    private volatile Throwable zbuforowanyBlad;
     // Klasy wyjątków już pokazane dialogiem w tej sesji — tłumienie dotyczy WYŁĄCZNIE prezentacji,
     // log (powyżej) dostaje komplet wystąpień bez limitu. ConcurrentHashMap.newKeySet(), bo handler
     // bywa wołany z wielu wątków naraz (nie tylko z wątku FX Application Thread).
-    private final Set<String> pokazaneKlasy = ConcurrentHashMap.newKeySet();
+    // TODO: tłumienie nie ma dziś czasu życia — klasa wpisana do zbioru jest tłumiona do końca
+    //  sesji, więc błąd rzucany bez przerwy znika z oczu użytkownika po pierwszym dialogu.
+    //  Docelowo tłumik ma wygasać (np. po 2 minutach liczonych od pokazania dialogu, nie od
+    //  ostatniego wystąpienia — inaczej ciągły błąd nigdy by nie wrócił), a ciągle rzucany błąd
+    //  ma po wygaśnięciu pokazać dialog ponownie. Zbiór zamienić na mapę klasa → czas pokazania
+    //  z atomowym sprawdzeniem i wpisem; czas wstrzykiwany (Clock), żeby test nie czekał.
+    //  Patrz plan.md § Forward notes.
+    private final Set<String> tlumioneKlasyBledow = ConcurrentHashMap.newKeySet();
 
-    /** Rejestruje odbiornik krótkich komunikatów o błędzie (np. pasek statusu). */
+    /**
+     * Rejestruje odbiornik krótkich komunikatów o błędzie (np. pasek statusu). Jeśli w buforze
+     * czeka komunikat zgłoszony przed tą rejestracją, wypycha go od razu i czyści bufor.
+     */
     public void ustawOdbiornikKomunikatow(Consumer<String> odbiornik) {
         this.odbiornikKomunikatow = odbiornik;
+        String buforowany = zbuforowanyKomunikat;
+        if (odbiornik != null && buforowany != null) {
+            zbuforowanyKomunikat = null;
+            odbiornik.accept(buforowany);
+        }
     }
 
-    /** Rejestruje odbiornik dialogu błędu (Faza 6) — wołany raz na typ wyjątku w sesji. */
+    /**
+     * Rejestruje odbiornik dialogu błędu — wołany raz na typ wyjątku w sesji. Jeśli w
+     * buforze czeka błąd zgłoszony przed tą rejestracją, wypycha go od razu i czyści bufor.
+     */
     public void ustawOdbiornikBledu(Consumer<Throwable> odbiornik) {
         this.odbiornikBledu = odbiornik;
+        Throwable buforowany = zbuforowanyBlad;
+        if (odbiornik != null && buforowany != null) {
+            zbuforowanyBlad = null;
+            odbiornik.accept(buforowany);
+        }
+    }
+
+    /**
+     * Zgłasza awarię logowania ({@link LoggingState}) tym samym kanałem co nieobsłużone
+     * wyjątki — bez tłumienia „raz na typ w sesji" (to dotyczy wyłącznie {@link #uncaughtException}).
+     * Gdy odbiorniki są już zarejestrowane, komunikat trafia do nich natychmiast; gdy nie —
+     * buforowany osobno dla każdego kanału i wypychany przy najbliższej rejestracji tego kanału.
+     */
+    public void zglosAwarieLogowania(String komunikat) {
+        log.warn("Logowanie do pliku niedostępne: {}", komunikat);
+        LoggingState.Failure syntetycznyBlad = new LoggingState.Failure(komunikat);
+
+        Consumer<String> odbiornikStatusu = odbiornikKomunikatow;
+        if (odbiornikStatusu != null) {
+            odbiornikStatusu.accept(komunikat);
+        } else {
+            zbuforowanyKomunikat = komunikat;
+        }
+
+        Consumer<Throwable> odbiornikDialogu = odbiornikBledu;
+        if (odbiornikDialogu != null) {
+            odbiornikDialogu.accept(syntetycznyBlad);
+        } else {
+            zbuforowanyBlad = syntetycznyBlad;
+        }
+    }
+
+    /**
+     * Reset stanu do izolacji testów.
+     * Publiczne mimo przeznaczenia wyłącznie testowego: {@code MainWindowTest} (pakiet
+     * {@code controller}) i {@code LoggingTest}/{@code ExceptionHandlerTest}
+     * (pakiet {@code logging}) sięgają do tej samej, dzielonej instancji z
+     * {@code MySmaugApplication} — widoczność pakietowa zamykałaby dostęp testom
+     * spoza tego pakietu.
+     */
+    public void zresetujDlaTestu() {
+        tlumioneKlasyBledow.clear();
+        odbiornikKomunikatow = null;
+        odbiornikBledu = null;
+        zbuforowanyKomunikat = null;
+        zbuforowanyBlad = null;
     }
 
     @Override
     public void uncaughtException(Thread t, Throwable e) {
-        log.error("Nieobsłużony wyjątek w wątku {} — {}: {}", t.getName(), e.getClass().getName(), e.getMessage(), e);
+        log.error(
+                "Nieobsłużony wyjątek w wątku {} — {}: {}",
+                t.getName(),
+                e.getClass().getName(),
+                e.getMessage(),
+                e
+        );
         Consumer<String> odbiornikStatusu = odbiornikKomunikatow;
         if (odbiornikStatusu != null) {
             odbiornikStatusu.accept("Błąd: " + e.getClass().getSimpleName());
         }
-        // pokazaneKlasy.add(...) zwraca true tylko przy pierwszym dodaniu danej klasy — to samo
+        // tlumioneKlasyBledow.add(...) zwraca true tylko przy pierwszym dodaniu danej klasy — to samo
         // sprawdzenie i zapamiętanie muszą być atomowe, inaczej dwa wątki zgłaszające ten sam typ
         // naraz mogłyby obie przejść przez tłumienie i pokazać dialog dwukrotnie.
-        if (pokazaneKlasy.add(e.getClass().getName())) {
+        if (tlumioneKlasyBledow.add(e.getClass().getName())) {
             Consumer<Throwable> odbiornikDialogu = odbiornikBledu;
             if (odbiornikDialogu != null) {
                 odbiornikDialogu.accept(e);

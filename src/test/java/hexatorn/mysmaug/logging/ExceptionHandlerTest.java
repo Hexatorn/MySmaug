@@ -12,11 +12,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Dowód, że handler nieobsłużonych wyjątków (Faza 4) zapisuje komplet informacji
+ * Dowód, że handler nieobsłużonych wyjątków zapisuje komplet informacji
  * potrzebnych do diagnozy — bez uruchamiania toolkitu JavaFX i bez faktycznego
  * rzucania wyjątku z wątku (handler wołany wprost, tak jak zrobiłby to
- * {@code Thread.UncaughtExceptionHandler}). Dokłada (Faza 6) dowód tłumienia
- * odbiornika dialogu „raz na typ wyjątku w sesji" — patrz aneks Fazy 6: logika
+ * {@code Thread.UncaughtExceptionHandler}). Dokłada dowód tłumienia
+ * odbiornika dialogu „raz na typ wyjątku w sesji": logika
  * stanu testowana tu, bez UI, przez zastępczy {@code Consumer<Throwable>}
  * zamiast realnego {@link ErrorDialog}.
  *
@@ -122,5 +122,64 @@ class ExceptionHandlerTest {
         assertThat(zgloszone)
                 .as("Wyjątek innej klasy powinien wywołać odbiornik dialogu niezależnie od tłumienia poprzedniej klasy")
                 .containsExactly(stanu, argumentu);
+    }
+
+    @Test
+    void awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji() {
+        ExceptionHandler handler = new ExceptionHandler();
+        String komunikat = "awaria-logowania-bufor-" + System.nanoTime();
+
+        // Zgłoszenie PRZED rejestracją odbiorników — dokładnie sytuacja z MySmaugApplication.init(),
+        // gdzie test zapisywalności działa, zanim scena JavaFX (a więc i odbiorniki) w ogóle istnieje.
+        handler.zglosAwarieLogowania(komunikat);
+
+        List<String> statusy = new ArrayList<>();
+        List<Throwable> bledy = new ArrayList<>();
+        handler.ustawOdbiornikKomunikatow(statusy::add);
+        handler.ustawOdbiornikBledu(bledy::add);
+
+        assertThat(statusy)
+                .as("Zbuforowana awaria logowania powinna trafić do odbiornika statusu zaraz po jego rejestracji")
+                .containsExactly(komunikat);
+        assertThat(bledy)
+                .as("Zbuforowana awaria logowania powinna wywołać odbiornik dialogu zaraz po jego rejestracji")
+                .hasSize(1);
+    }
+
+    @Test
+    void awariaZgloszonaGdyOdbiornikiJuzZarejestrowaneTrafiaNatychmiastBezBuforowania() {
+        ExceptionHandler handler = new ExceptionHandler();
+        List<String> statusy = new ArrayList<>();
+        List<Throwable> bledy = new ArrayList<>();
+        handler.ustawOdbiornikKomunikatow(statusy::add);
+        handler.ustawOdbiornikBledu(bledy::add);
+        String komunikat = "awaria-logowania-natychmiast-" + System.nanoTime();
+
+        handler.zglosAwarieLogowania(komunikat);
+
+        assertThat(statusy)
+                .as("Awaria zgłoszona przy już zarejestrowanym odbiorniku statusu powinna trafić do niego od razu")
+                .containsExactly(komunikat);
+        assertThat(bledy)
+                .as("Awaria zgłoszona przy już zarejestrowanym odbiorniku dialogu powinna trafić do niego od razu")
+                .hasSize(1);
+    }
+
+    @Test
+    void zresetujDlaTestuCzysciTlumienieIOdbiorniki() {
+        ExceptionHandler handler = new ExceptionHandler();
+        List<Throwable> zgloszone = new ArrayList<>();
+        handler.ustawOdbiornikBledu(zgloszone::add);
+        RuntimeException wyjatek = new IllegalStateException("reset-" + System.nanoTime());
+        handler.uncaughtException(new Thread(() -> { }, "watek-reset-1"), wyjatek);
+
+        handler.zresetujDlaTestu();
+        handler.ustawOdbiornikBledu(zgloszone::add);
+        handler.uncaughtException(new Thread(() -> { }, "watek-reset-2"), wyjatek);
+
+        assertThat(zgloszone)
+                .as("Po zresetujDlaTestu() ta sama klasa wyjątku powinna znów wywołać odbiornik dialogu"
+                        + " — tłumienie sprzed resetu nie powinno przetrwać")
+                .hasSize(2);
     }
 }

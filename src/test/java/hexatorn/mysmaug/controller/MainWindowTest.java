@@ -2,6 +2,8 @@ package hexatorn.mysmaug.controller;
 
 import hexatorn.mysmaug.app.MySmaugApplication;
 import hexatorn.mysmaug.logging.ErrorDialog;
+import hexatorn.mysmaug.logging.ExceptionHandler;
+import hexatorn.mysmaug.logging.LoggingState;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -10,7 +12,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +24,7 @@ import org.testfx.framework.junit5.Start;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,12 +32,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Testy shella — pokrywają jedyną realną logikę, jaką dziś ma: leniwe ładowanie widoków
- * i przełączanie sekcji, (Faza 5) pasek statusu na dole shella, oraz (Faza 6) budowę
- * dialogu błędu {@link ErrorDialog} — bez pokazywania okna, patrz aneks Fazy 6. Celują
+ * Testy głównego okna — pokrywają jedyną realną logikę, jaką dziś ma: leniwe ładowanie widoków
+ * i przełączanie sekcji, pasek statusu na dole głównego okna, oraz budowę
+ * dialogu błędu {@link ErrorDialog} — bez pokazywania okna. Celują
  * w ryzyko „cicha regresja GUI: ekran przestaje się ładować po zmianie, wykryte tygodnie później".
  *
- * <p>Scena budowana przez {@link MySmaugApplication#createShellScene()}, czyli tę samą metodę,
+ * <p>Scena budowana przez {@link MySmaugApplication#createMainWindowScene()}, czyli tę samą metodę,
  * której używa produkcja. Test omijający ten punkt pobiegłby inną ścieżką — bez wstrzykniętego
  * ThemeManagera — i przegapiłby klasę błędów, które trafiają do użytkownika.
  *
@@ -40,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Tag("ui")
 @ExtendWith(ApplicationExtension.class)
-class ShellTest {
+class MainWindowTest {
 
     private static final String KLASA_AKTYWNEGO = "nav-button-active";
 
@@ -60,9 +65,21 @@ class ShellTest {
         WaitForAsyncUtils.printException = false;
     }
 
+    /**
+     * Izolacja testów: {@code HANDLER_WYJATKOW} w
+     * {@code MySmaugApplication} to jedna, dzielona {@code static} instancja — bez resetu tłumienie
+     * i odbiorniki zarejestrowane przez jeden test (albo przez {@code @Start} tego samego testu)
+     * mogłyby przeciekać do kolejnego.
+     */
+    @BeforeEach
+    @AfterEach
+    void zresetujHandlerWyjatkow() {
+        MySmaugApplication.handlerWyjatkow().zresetujDlaTestu();
+    }
+
     @Start
     void start(Stage stage) throws IOException {
-        MySmaugApplication.configureStage(stage, MySmaugApplication.createShellScene());
+        MySmaugApplication.configureStage(stage, MySmaugApplication.createMainWindowScene());
         stage.show();
         // Robot klika w to, co jest na wierzchu ekranu — okno zasłonięte przez inne oddaje mu
         // kliknięcia i test pada, mimo że kod jest poprawny.
@@ -70,9 +87,9 @@ class ShellTest {
     }
 
     @Test
-    void shellWstajeZDomyslnaSekcjaWCentrum(FxRobot robot) {
+    void oknoGlowneWstajeZDomyslnaSekcjaWCentrum(FxRobot robot) {
         assertThat(root(robot).getCenter())
-                .as("Shell wstał, ale środek jest pusty — initialize() nie pokazało domyślnej sekcji")
+                .as("Główne okno wstało, ale środek jest pusty — initialize() nie pokazało domyślnej sekcji")
                 .isNotNull();
         assertThat(przycisk(robot, WPROWADZANIE).getStyleClass())
                 .as("Domyślna sekcja powinna być oznaczona jako aktywna")
@@ -178,6 +195,52 @@ class ShellTest {
     }
 
     @Test
+    void awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu(FxRobot robot) {
+        // Symulacja realnego startu: MySmaugApplication.init() zgłasza awarię z testu zapisywalności,
+        // zanim scena JavaFX (a więc i odbiorniki HANDLER_WYJATKOW) w ogóle istnieje — @BeforeEach
+        // już zresetował odbiorniki zarejestrowane przez @Start, więc jesteśmy dokładnie w tym stanie.
+        String komunikat = "awaria-logowania-bufor-" + System.nanoTime();
+        ExceptionHandler handler = MySmaugApplication.handlerWyjatkow();
+
+        Scene[] nowaScena = new Scene[1];
+        robot.interact(() -> {
+            handler.zglosAwarieLogowania(komunikat);
+            try {
+                nowaScena[0] = MySmaugApplication.createMainWindowScene();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+
+        Label status = (Label) nowaScena[0].lookup("#lblStatus");
+        assertThat(status.getText())
+                .as("Awaria logowania zbuforowana przed zmontowaniem głównego okna nie trafiła na pasek statusu po jego zbudowaniu")
+                .isEqualTo(komunikat);
+        assertThat(status.getStyleClass())
+                .as("Awaria logowania na belce powinna dostać tę samą klasę CSS co inne błędy")
+                .contains(KLASA_BLEDU);
+    }
+
+    @Test
+    void brakZbuforowanejAwariiLogowaniaZostawiaBelkeStatusuMilczaca(FxRobot robot) {
+        Scene[] nowaScena = new Scene[1];
+        robot.interact(() -> {
+            try {
+                nowaScena[0] = MySmaugApplication.createMainWindowScene();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+
+        Label status = (Label) nowaScena[0].lookup("#lblStatus");
+        assertThat(status.getText())
+                .as("Bez zbuforowanej awarii pasek statusu powinien pozostać pusty po zmontowaniu głównego okna")
+                .isBlank();
+    }
+
+    @Test
     void dialogBleduZawieraKomunikatSciezkeLoguIStacktrace(FxRobot robot) {
         Path plikLogu = Path.of("log", "mysmaug.log");
         String komunikatWyjatku = "awaria-dialogu-" + System.nanoTime();
@@ -205,6 +268,56 @@ class ShellTest {
                 .contains(komunikatWyjatku);
     }
 
+    @Test
+    void dialogBleduPokazujeKomunikatWyjatkuWNaglowkuGdyDostepny(FxRobot robot) {
+        // Zgłoszone przez usera: "Wystąpił nieoczekiwany błąd: Failure" nie mówi nic o przyczynie.
+        // Nagłówek ma pokazywać SAM komunikat wyjątku, gdy jest — to on niesie konkret
+        // (np. "nie udało się przygotować pliku logu w ..."), nie generyczna nazwa klasy.
+        String komunikat = "nie udalo sie przygotowac pliku logu w log/mysmaug.log: " + System.nanoTime();
+        LoggingState.Failure wyjatek = new LoggingState.Failure(komunikat);
+
+        Alert[] wynik = new Alert[1];
+        robot.interact(() -> wynik[0] = ErrorDialog.zbuduj(wyjatek, Path.of("log", "mysmaug.log"), root(robot).getScene()));
+
+        assertThat(wynik[0].getHeaderText())
+                .as("Nagłówek dialogu powinien pokazywać komunikat wyjątku wprost, nie generyczną nazwę klasy"
+                        + " — użytkownik nie powinien musieć rozwijać stacktrace'u, żeby poznać przyczynę")
+                .isEqualTo(komunikat);
+    }
+
+    @Test
+    void dialogAwariiLogowaniaNieObiecujePelnegoZapisuWPlikuLogu(FxRobot robot) {
+        // Zgłoszone przez usera: "Pełny zapis zdarzenia znajduje się w pliku logu" to obietnica,
+        // która przy TEJ AKURAT awarii (log nie da się zapisać) może być fałszywa — zapis może się
+        // udać częściowo (jeśli problem dotyczy tylko katalogu, a istniejący plik nadal jest
+        // zapisywalny) albo wcale. Dla LoggingState.Failure treść nie może kłamać.
+        LoggingState.Failure wyjatek = new LoggingState.Failure("Brak praw zapisu do katalogu logów lub pliku"
+                + " logu (log/mysmaug.log).");
+        Path plikLogu = Path.of("log", "mysmaug.log");
+
+        Alert[] wynik = new Alert[1];
+        robot.interact(() -> wynik[0] = ErrorDialog.zbuduj(wyjatek, plikLogu, root(robot).getScene()));
+
+        assertThat(wynik[0].getContentText())
+                .as("Treść dialogu dla awarii logowania nie może obiecywać pełnego zapisu w pliku logu"
+                        + " — to może być nieprawda właśnie wtedy, gdy ten dialog się pokazuje")
+                .doesNotContain("Pełny zapis zdarzenia znajduje się w pliku logu")
+                .contains(plikLogu.toAbsolutePath().toString());
+    }
+
+    @Test
+    void dialogBleduUzywaOgolnegoNaglowkaGdyWyjatekBezKomunikatu(FxRobot robot) {
+        RuntimeException wyjatek = new IllegalStateException();
+
+        Alert[] wynik = new Alert[1];
+        robot.interact(() -> wynik[0] = ErrorDialog.zbuduj(wyjatek, Path.of("log", "mysmaug.log"), root(robot).getScene()));
+
+        assertThat(wynik[0].getHeaderText())
+                .as("Bez komunikatu wyjątku nagłówek powinien wrócić do ogólnego formatu z nazwą klasy"
+                        + " — inaczej byłby pusty i mówiłby jeszcze mniej niż dziś")
+                .isEqualTo("Wystąpił nieoczekiwany błąd: " + IllegalStateException.class.getSimpleName());
+    }
+
     // Na razie jedyne dodatkowe okno to Alert błędu. Jeśli w projekcie pojawią się kolejne
     // okna typu pop-up (własne Stage, inny Dialog), ten test warto wydzielić do generycznej
     // klasy testowej przyjmującej okno-pod-testem jako parametr (np. Supplier<Window> albo
@@ -229,7 +342,7 @@ class ShellTest {
             // Arkusz na KORZENIU (Parent.getStylesheets()), nie na scenie — tak realnie wpina go
             // main-view.fxml przez atrybut stylesheets na elemencie roota. Scena testowa z
             // arkuszem na Scene.getStylesheets() nie odzwierciedlałaby produkcji i dałaby
-            // fałszywą zieleń (patrz aneks Fazy 6, drugie doprecyzowanie po weryfikacji manualnej).
+            // fałszywą zieleń.
             korzenTestowy.getStylesheets().add(arkuszStylow);
             Scene scenaTestowa = new Scene(korzenTestowy);
             wynik[0] = ErrorDialog.zbuduj(wyjatek, Path.of("log", "mysmaug.log"), scenaTestowa);

@@ -141,7 +141,7 @@
     -fx-icon-color: -color-fg-default;
 }
 
-/* ───────── Pasek statusu (dolny region shella) — bazowo adaptuje się ───────── */
+/* ───────── Pasek statusu (dolny region głównego okna) — bazowo adaptuje się ───────── */
 .status-bar {
     -fx-background-color: -color-bg-inset;
     -fx-alignment: CENTER_LEFT;
