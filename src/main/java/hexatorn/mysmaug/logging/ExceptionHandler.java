@@ -22,7 +22,17 @@ import java.util.function.Consumer;
  */
 public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(ExceptionHandler.class);
+    /**
+     * Zwraca logger tej klasy, pobierany dopiero w chwili użycia.
+     *
+     * <p>Celowo nie jest to pole statyczne: {@code LoggerFactory.getLogger(...)} uruchamia
+     * Logbacka, który od razu otwiera plik logu. {@code MySmaugApplication} tworzy instancję tej
+     * klasy już przy swoim ładowaniu, czyli przed rotacją logu w {@code init()} — pole statyczne
+     * otworzyłoby więc plik za wcześnie, a Windows nie pozwala przenieść otwartego pliku.
+     */
+    private static Logger log() {
+        return LoggerFactory.getLogger(ExceptionHandler.class);
+    }
 
     /**
      * Odbiornik krótkiego komunikatu o błędzie (np. paska statusu), {@code null} do czasu
@@ -109,7 +119,7 @@ public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
      * buforowany osobno dla każdego kanału i wypychany przy najbliższej rejestracji tego kanału.
      */
     public void zglosAwarieLogowania(String komunikat) {
-        log.warn("Logowanie do pliku niedostępne: {}", komunikat);
+        log().warn("Logowanie do pliku niedostępne: {}", komunikat);
         LoggingState.Failure syntetycznyBlad = new LoggingState.Failure(komunikat);
 
         Consumer<String> odbiornikStatusu = odbiornikKomunikatow;
@@ -145,7 +155,7 @@ public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
 
     @Override
     public void uncaughtException(Thread t, Throwable e) {
-        log.error(
+        log().error(
                 "Nieobsłużony wyjątek w wątku {} — {}: {}",
                 t.getName(),
                 e.getClass().getName(),
