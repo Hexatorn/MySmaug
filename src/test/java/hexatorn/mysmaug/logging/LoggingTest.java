@@ -346,14 +346,17 @@ class LoggingTest {
      * testów Logback bywa już uruchomiony przez wcześniejsze testy. Katalogiem roboczym procesu
      * jest katalog tymczasowy, więc test nie dotyka {@code log/} w projekcie.
      */
+    // TODO: przy uruchamianiu projektu na Linuksie sprawdzić, czy ten test nadal czerwienieje, gdy
+    //  log zostaje otwarty przed rotacją. Linux pozwala przenieść otwarty plik, więc archiwum
+    //  powstanie mimo błędu, a Logback będzie pisał dalej do przeniesionego pliku. Objawem powinien
+    //  być brak aktywnego mysmaug.log — w razie potrzeby dodać asercję na jego istnienie
+    //  z komunikatem nazywającym przyczynę.
     @Test
     void startAplikacjiRotujeZaDuzyPlikLogu(@TempDir Path katalogRoboczy)
             throws IOException, InterruptedException {
         Path katalogLogow = Files.createDirectories(katalogRoboczy.resolve("log"));
         Path plikLogu = katalogLogow.resolve("mysmaug.log");
         Files.copy(fixture1MB, plikLogu);
-        // Jeden dopisany bajt ponad fixture — próg rotacji musi być przekroczony, nie tylko osiągnięty.
-        Files.writeString(plikLogu, "x", java.nio.file.StandardOpenOption.APPEND);
 
         uruchomStartWOsobnymProcesie(katalogRoboczy);
 
