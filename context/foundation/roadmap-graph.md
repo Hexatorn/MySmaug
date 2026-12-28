@@ -76,7 +76,7 @@ Ramki mają 150×56, a poziome magistrale biegną na `y` = 128 (do S-01), 150 (d
 | F-02 | Logowanie do pliku | do wzięcia | — |
 | F-03 | Przenośna persystencja danych (SQLite) | do wzięcia | — |
 | F-04 | Przenośne pakowanie aplikacji | do wzięcia | — |
-| F-05 | Szkielet nawigacji (app-shell + sidebar) | zrealizowane | — |
+| F-05 | Szkielet nawigacji (główne okno + sidebar; dawniej: app-shell) | zrealizowane | — |
 | S-01 | Zapis pierwszej transakcji do bazy (north star) | zablokowane | F-01, F-02, F-03, F-05 |
 | S-02 | Lista transakcji bieżącego miesiąca | zablokowane | S-01 |
 | S-03 | Podsumowanie miesięczne | zablokowane | S-01 |

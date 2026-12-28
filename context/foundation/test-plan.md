@@ -84,12 +84,12 @@ Status, gdy artefakty pojawiają się na dysku.
 > testowanego kodu jeszcze nie istnieje. Fazy 3–5 są forward-looking i lądują
 > razem ze swoim slice'em produktu (Faza 3 ⇄ S-03/S-04, Faza 4 ⇄ F-03/S-01,
 > Faza 5 ⇄ realne widoki po S-01). Fazy 1–2 są wykonalne od zaraz (Faza 1 =
-> istniejący F-01; Faza 2 = istniejący shell F-05/atrapy).
+> istniejący F-01; Faza 2 = istniejące główne okno F-05 (dawniej: shell)/atrapy).
 
 | # | Phase name | Goal (one line) | Risks covered | Test types | Status | Change folder |
 |---|---|---|---|---|---|---|
 | 1 | Harness + ziarno domeny | Runner przypięty (surefire 3.5.5; testy idą **module-path**, nie classpath); test zasobów wyprowadzany ze skanera, z dowiedzionym sygnałem; konwencja w §6.1. **Ziarno domeny nie powstało** — patrz nota pod tabelą | #4 (częściowo) | unit (JUnit 5 + AssertJ) | done | context/changes/testable-domain-harness/ |
-| 2 | Testy nawigacji na atrapach | TestFX 4.0.18 wstaje na JFX 25 / Java 23 / module-path; smoke shella + przełączanie 3 sekcji na realnym ekranie; konwencja w §6.3 | #4 | TestFX + smoke toolkit-boot | done | context/changes/testable-domain-harness/ (scalona z Fazą 1) |
+| 2 | Testy nawigacji na atrapach | TestFX 4.0.18 wstaje na JFX 25 / Java 23 / module-path; smoke głównego okna (dawniej: shell) + przełączanie 3 sekcji na realnym ekranie; konwencja w §6.3 | #4 | TestFX + smoke toolkit-boot | done | context/changes/testable-domain-harness/ (scalona z Fazą 1) |
 | 3 | Poprawność agregacji | Sumy per kategoria/okres = ręczny oracle; soft-delete wykluczone; uncategorized wg PRD Open Q#1 | #1, #2 | unit + integration | not started | — |
 | 4 | Durability persystencji | Tx przeżywa restart; przerwany zapis bez korupcji; diakrytyki round-trip | #3, #6 | integration (SQLite) | not started | — |
 | 5 | Testy realnych widoków | TestFX + smoke na realnych widokach (transakcja, podsumowania) po S-01 | #4 (rozszerza) | TestFX + smoke toolkit-boot | not started | — |
@@ -116,7 +116,7 @@ re-weryfikacji.
 | runner testów | `maven-surefire-plugin` | 3.5.5 | przypięty jawnie; domyślne wiązanie Mavena 3.9 to surefire 2.12.4, sprzed JUnit 5 — bez pinu testy nie wystartowałyby wcale |
 | unit + integration | JUnit Jupiter | 5.12.1 | wpięty w `pom.xml`; testy idą **module-path**, nie classpath. Łatanie modułu obsługują wtyczki — nowy pakiet testowy nie wymaga żadnego wpisu |
 | czytelne asercje | AssertJ (`assertj-core`) | 3.27.7 | **obowiązkowy** od Fazy 1 — jeden styl `assertThat(...)` w obu warstwach; zostać na 3.x (4.x flagowane jako niekompatybilne z Java 25) |
-| testy UI/nawigacji | TestFX (`testfx-core`, `testfx-junit5`) | 4.0.18 | **real screen (Windows-local)**; wymaga `--add-opens javafx.graphics/com.sun.javafx.application=ALL-UNNAMED` w `<argLine>` surefire (NIE w produkcyjnym `module-info`) oraz `<exclusion>` na `org.osgi:org.osgi.core` — bez niej Ikonli pada z `IllegalAccessError` i shell nie wstaje w teście |
+| testy UI/nawigacji | TestFX (`testfx-core`, `testfx-junit5`) | 4.0.18 | **real screen (Windows-local)**; wymaga `--add-opens javafx.graphics/com.sun.javafx.application=ALL-UNNAMED` w `<argLine>` surefire (NIE w produkcyjnym `module-info`) oraz `<exclusion>` na `org.osgi:org.osgi.core` — bez niej Ikonli pada z `IllegalAccessError` i główne okno (dawniej: shell) nie wstaje w teście |
 | kompilacja testów | Hamcrest | 2.1 | zadeklarowany bezpośrednio, choć nieużywany w kodzie — javac potrzebuje kompletu sygnatur, by rozstrzygnąć przeciążenia `FxRobot.lookup`/`clickOn`. Przechodnio z TestFX nie trafia na module-path (moduł automatyczny) |
 | build | Maven (przez wrapper) | 3.9.11 | `./mvnw.cmd`; gołe `mvn` również działa — wrapper przypina tę samą wersję, którą daje PATH. Maven 4.0.0-rc-5 wycofany w Fazie 2 wraz z `module-info-patch.maven` |
 | kompilator | `maven-compiler-plugin` | 3.15.0 | `release` 23; wersja 3.13.0 nie zna formatu klas Javy 23 (`Unsupported class file major version 67`) |
@@ -242,7 +242,7 @@ Przykład referencyjny: `src/test/java/hexatorn/mysmaug/ResourcesTest.java`.
 ### 6.3 Dodanie testu UI / nawigacji (TestFX)
 
 Przepis ustalony w F-01 (`context/changes/testable-domain-harness/`, Fazy 2-3).
-Przykład referencyjny: `src/test/java/hexatorn/mysmaug/controller/ShellTest.java`.
+Przykład referencyjny: `src/test/java/hexatorn/mysmaug/controller/MainWindowTest.java` (dawniej: `ShellTest`).
 
 Wszystko z §6.1 obowiązuje dalej (nazwa klasy `*Test`, pakiet lustrzany, wyłącznie AssertJ,
 `.as(...)` mówiące co się nie stało, bramka gotowości). Poniżej tylko to, co dokłada warstwa UI.
@@ -265,7 +265,7 @@ Wszystko z §6.1 obowiązuje dalej (nazwa klasy `*Test`, pakiet lustrzany, wył�
   „edytuj → sprawdź" przestaje być użyteczna, bo wymusza ekran przy każdym przebiegu.
 - `@ExtendWith(ApplicationExtension.class)` plus metoda `@Start` przyjmująca `Stage`.
 - `@Start` składa scenę **wspólnym punktem produkcyjnym**, nie własnym kodem:
-  `MySmaugApplication.configureStage(stage, MySmaugApplication.createShellScene())`, potem
+  `MySmaugApplication.configureStage(stage, MySmaugApplication.createMainWindowScene())`, potem
   `stage.show()` i `stage.toFront()`. Test omijający ten punkt biegnie inną ścieżką niż
   użytkownik (np. bez wstrzykniętego `ThemeManager`) i przegapia dokładnie tę klasę błędów,
   która do użytkownika trafia.
@@ -302,7 +302,7 @@ Wszystko z §6.1 obowiązuje dalej (nazwa klasy `*Test`, pakiet lustrzany, wył�
   (apache/maven-surefire #3345, otwarte).
 - `<exclusion>` na `org.osgi:org.osgi.core` w `testfx-core`. Bez niej Ikonli dostaje
   `IllegalAccessError` zamiast spodziewanego braku klasy, więc ścieżka zapasowa nie łapie i
-  `FontIcon` nie ładuje się z FXML-a. Objaw jest zdradliwy: shell nie wstaje w teście, choć w
+  `FontIcon` nie ładuje się z FXML-a. Objaw jest zdradliwy: główne okno (dawniej: shell) nie wstaje w teście, choć w
   produkcji wstaje bez zarzutu.
 - Nowy pakiet testowy **nie wymaga żadnego wpisu modułowego** — tak samo jak w §6.1.
 

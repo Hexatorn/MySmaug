@@ -81,7 +81,7 @@
 
   <rect class="box zrobione"  x="540" y="30" width="150" height="56" rx="6"/>
   <text class="id"   x="615" y="54" text-anchor="middle">F-05</text>
-  <text class="opis" x="615" y="73" text-anchor="middle">shell nawigacji</text>
+  <text class="opis" x="615" y="73" text-anchor="middle">okno z nawigacją</text>
 
   <rect class="box dowziecia" x="880" y="30" width="150" height="56" rx="6"/>
   <text class="id"   x="955" y="54" text-anchor="middle">F-04</text>

@@ -3,7 +3,7 @@ project: "MySmaug"
 version: 1
 status: draft
 created: 2026-06-12
-updated: 2026-07-28
+updated: 2026-11-11
 prd_version: 2
 main_goal: learn
 top_blocker: capacity
@@ -33,7 +33,7 @@ Para prowadząca wspólny budżet domowy nie potrafi wiarygodnie odpowiedzieć "
 | F-02  | file-logging                  | (foundation) błędy i zdarzenia logowane do pliku obok aplikacji      | —                | NFR durability                    | ⚪ ready    |
 | F-03  | portable-persistence-baseline | (foundation) połączenie SQLite ze ścieżki w configu aplikacji (lub brak), atomic write, restart-safe, init schematu na żądanie | —  | NFR durability, NFR portability, FR-005, FR-006, FR-023 | ⚪ ready    |
 | F-04  | portable-app-packaging        | (foundation) app-image uruchamialny z portable media bez instalatora | —                | NFR portability                   | ⚪ ready    |
-| F-05  | view-navigation-shell         | (foundation) shell + ostylowany sidebar + przełączanie widoków na pustych mountach | —                | Business Logic (nawigacja), NFR Localization | ✅ done     |
+| F-05  | view-navigation-shell         | (foundation) główne okno (dawniej: shell) + ostylowany sidebar + przełączanie widoków na pustych mountach | —                | Business Logic (nawigacja), NFR Localization | ✅ done     |
 | S-01  | first-transaction-persist     | dodać jedną transakcję zapisaną trwale do bazy (kategoria opcjonalna)| ✅ F-01, ⚪ F-02, ⚪ F-03, ✅ F-05 | US-01, FR-012, FR-011, FR-001, FR-022 | 🔴 proposed |
 | S-02  | monthly-transaction-list      | zobaczyć listę transakcji bieżącego miesiąca + nawigacja prev/next   | 🔴 S-01          | US-01, FR-015                     | 🔴 proposed |
 | S-03  | monthly-summary               | zobaczyć miesięczne podsumowanie: suma per kategoria + razem przych./wyd. | 🔴 S-01      | US-01, FR-016, FR-011             | ❓ blocked  |
@@ -64,7 +64,7 @@ Pomoc nawigacyjna — grupuje pozycje dzielące ten sam łańcuch Prerequisites 
 
 | Stream (Strumień) | Theme (Temat)                  | Chain (Łańcuch)                                                      | Note (Notatka)                                                                       |
 | ------ | ------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A      | Fundamenty (kontrola, dane, UI) | ✅ `F-01` / ⚪ `F-02` / ⚪ `F-03` / ⚪ `F-04` / ✅ `F-05`             | Pięć równoległych enablerów — przy ryzyku `capacity` rób je w osobnych sesjach. F-01/F-02/F-03 zasilają S-01; F-04 zasila S-10; F-05 (shell) zasila S-01/S-07 i transitywnie widoki. |
+| A      | Fundamenty (kontrola, dane, UI) | ✅ `F-01` / ⚪ `F-02` / ⚪ `F-03` / ⚪ `F-04` / ✅ `F-05`             | Pięć równoległych enablerów — przy ryzyku `capacity` rób je w osobnych sesjach. F-01/F-02/F-03 zasilają S-01; F-04 zasila S-10; F-05 (główne okno, dawniej: shell) zasila S-01/S-07 i transitywnie widoki. |
 | B      | Kręgosłup transakcji i agregacji | 🔴 `S-01` → 🔴 `S-02` → {🔴 `S-05`, 🔴 `S-06`, 🔴 `S-09`} ; 🔴 `S-01` → ❓ `S-03` → ❓ `S-04` | Trzon `learn`-startu: zaczyna od znanego SQL (S-01), potem rozgałęzia na listę, edycję, agregacje. S-09 dociąga `S-07` ze Stream C. |
 | C      | Słowniki                       | 🔴 `S-07` ; 🔴 `S-08`                                                | Kategorie (zależne od F-03) i beneficjent (zależny od S-01) — równolegle do Stream B. |
 | D      | Profil, onboarding, ustawienia | 🔴 `S-10` → 🔴 `S-11` ; 🔴 `S-12`                                    | Pełny cykl życia profilu i ustawień nad ziarnem profilu z S-01; S-10 dociąga F-04 ze Stream A. |
@@ -136,7 +136,7 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 - **Risk:** Minimalny kontrakt: jeden działający app-image + procedura uruchomienia z nośnika, bez CI/CD i bez auto-release (te są post-MVP). jpackage to obszar nauki (blind spot) — stąd osobny mały krok zamiast zwijania w slice funkcjonalny.
 - **Status:** ready
 
-### ✅ F-05: Szkielet nawigacji (app-shell + sidebar)
+### ✅ F-05: Szkielet nawigacji (główne okno + sidebar; dawniej: app-shell)
 
 - **Outcome:** (foundation) główny kontener aplikacji z trwałym, ostylowanym sidebarem (rail + buttony z labelami + ikony, STAŁA szerokość) + mechanizm przełączania środkowego obszaru widoku, zademonstrowany na 2-3 pustych panelach-placeholderach (mountach).
 - **Change ID:** view-navigation-shell
@@ -146,7 +146,7 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 - **Parallel with:** F-01, F-02, F-03, F-04
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** Scope cap twardy — shell + ostylowany sidebar + switching + puste mounty; ZERO realnej funkcjonalności, zero stylowania środkowych widoków, brak systemu motywów na zapas. Sidebar to trwały chrome (nie placeholder), więc jego stylizacja kotwiczy wizualny baseline dziedziczony przez widoki. Front-ładuje JavaFX (blind spot) zgodnie z main_goal: learn. Etap 2 (zwijanie sidebara do paska ikon) CELOWO poza deliverable — patrz `## Parked`.
+- **Risk:** Scope cap twardy — główne okno (dawniej: shell) + ostylowany sidebar + switching + puste mounty; ZERO realnej funkcjonalności, zero stylowania środkowych widoków, brak systemu motywów na zapas. Sidebar to trwały chrome (nie placeholder), więc jego stylizacja kotwiczy wizualny baseline dziedziczony przez widoki. Front-ładuje JavaFX (blind spot) zgodnie z main_goal: learn. Etap 2 (zwijanie sidebara do paska ikon) CELOWO poza deliverable — patrz `## Parked`.
 - **Status:** done
 
 ## Slices (Wycinki)
@@ -308,7 +308,7 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 | ⚪ F-02    | file-logging                  | Logowanie błędów i zdarzeń do pliku                        | yes                   | Równoległy do F-01/F-03 |
 | ⚪ F-03    | portable-persistence-baseline | Przenośna persystencja: SQLite + atomic write + lokalizacja| yes                   | Kręgosłup S-01; równoległy do F-01/F-02 |
 | ⚪ F-04    | portable-app-packaging        | Portable app-image (jpackage), uruchomienie bez instalatora| yes                   | Potrzebny do weryfikacji US-02 (S-10); można odłożyć |
-| ✅ F-05    | view-navigation-shell         | Szkielet nawigacji: shell + ostylowany sidebar + przełączanie | yes                   | Równoległy do F-01..F-04; Etap 2 (zwijanie) w Parked |
+| ✅ F-05    | view-navigation-shell         | Szkielet nawigacji: główne okno (dawniej: shell) + ostylowany sidebar + przełączanie | yes                   | Równoległy do F-01..F-04; Etap 2 (zwijanie) w Parked |
 | 🔴 S-01    | first-transaction-persist     | Zapis pierwszej transakcji do bazy (Create, restart-safe)  | no                    | Czeka na F-01, F-02, F-03, F-05 |
 | 🔴 S-02    | monthly-transaction-list      | Lista transakcji bieżącego miesiąca + nawigacja            | no                    | Czeka na S-01 |
 | ❓ S-03    | monthly-summary               | Podsumowanie miesięczne (suma per kategoria + totals)      | no                    | Blocked: decyzja "bez kategorii" (Otwarte pytanie #1) |
@@ -343,7 +343,7 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 - **Soft-delete kategorii/beneficjenta + migracja transakcji** — Why parked: post-MVP; MVP używa twardej reguły block-delete (FR-009/021).
 - **Hard purge tombstones + recovery UX soft-delete** — Why parked: post-MVP follow-up FR-014.
 - **Drill-down z podsumowania miesięcznego do dni/tygodni** — Why parked: post-MVP; MVP granularność miesiąc.
-- **Zwijany sidebar (Etap 2 nav-shell: rail+labele+ikony ↔ pasek ikon)** — Why parked: UX enhancement bez podstawy w FR/US; próbowany jako stretch po Etapie 1 F-05, w razie niezrealizowania w MVP → post-MVP.
+- **Zwijany sidebar (Etap 2 nawigacji głównego okna, dawniej: nav-shell: rail+labele+ikony ↔ pasek ikon)** — Why parked: UX enhancement bez podstawy w FR/US; próbowany jako stretch po Etapie 1 F-05, w razie niezrealizowania w MVP → post-MVP.
 
 ## Done (Zrobione)
 
