@@ -7,7 +7,7 @@ konfiguracji, zero wywołań `System.out`. Każdy błąd — nieobsłużony wyj�
 JavaFX, nieudane ładowanie widoku, brakujący zasób FXML — kończy się zrzutem na
 konsolę, której w spakowanej aplikacji (F-04) nie ma. Ta zmiana zakłada logowanie
 do pliku (SLF4J + Logback), przechwytuje nieobsłużone wyjątki wątku JavaFX i daje
-użytkownikowi widoczny sygnał, że coś poszło nie tak — pasek statusu w shellu oraz
+użytkownikowi widoczny sygnał, że coś poszło nie tak — pasek statusu w głównym oknie (dawniej: shell) oraz
 dialog ze zwijanym stacktrace'em.
 
 Świadome rozszerzenie zakresu: Outcome F-02 w roadmapie mówi tylko o logu i
@@ -28,7 +28,7 @@ Stan sprawdzony w kodzie, nie założony:
   `Objects.requireNonNull` przy lookupie FXML (`MySmaugApplication.java:27-29`,
   `MainController.java:214-216`) rzucają `NullPointerException` z czytelnym
   komunikatem — ale nikt go nie zapisuje.
-- **Brak regionu `<bottom>` w shellu.** `main-view.fxml` wypełnia tylko `<top>`
+- **Brak regionu `<bottom>` w głównym oknie (dawniej: shell).** `main-view.fxml` wypełnia tylko `<top>`
   (pasek tytułu, linie 16-35) i `<left>` (sidebar, linie 36-56). Paska statusu nie
   ma — trzeba go zbudować.
 - **Build jest modularny (JPMS) i idzie przez jlink.** `module-info.java` deklaruje
@@ -52,10 +52,10 @@ Stan sprawdzony w kodzie, nie założony:
   przewiduje to wprost jako sygnał „nowa konwencja ładowania" (linie 145-147).
 - **Konwencja testów ustalona w F-01.** JUnit 5 + AssertJ (`assertThat`),
   TestFX 4.0.18 dla widoków z `@Tag("ui")` i `ApplicationExtension`
-  (`ShellTest.java:32-34`). Headless niemożliwy na JFX 25 — testy widoków chodzą
+  (`MainWindowTest.java:32-34`, dawniej: `ShellTest.java`). Headless niemożliwy na JFX 25 — testy widoków chodzą
   na realnym ekranie (`test-plan.md` §7). Komunikaty asercji muszą nazywać
   winowajcę; wyjątek z handlera wyciągany jawnie przez
-  `WaitForAsyncUtils.checkException()` (`ShellTest.java:116-129`).
+  `WaitForAsyncUtils.checkException()` (`MainWindowTest.java:116-129`, dawniej: `ShellTest.java`).
 - **Maven tylko przez wrapper.** Gołe `mvn` nie działa w tym repo — wrapper
   przypina Maven 4. Komendy: `./mvnw.cmd -q compile`, `./mvnw.cmd test`.
 
@@ -74,7 +74,7 @@ Po domknięciu planu:
 4. Nieobsłużony wyjątek wątku JavaFX trafia do logu ze stacktrace'em i pokazuje
    użytkownikowi dialog ze zwijanym stacktrace'em — raz na typ wyjątku w sesji;
    log dostaje komplet wystąpień bez limitu.
-5. Shell ma pasek statusu na dole, ostylowany spójnie w trzech motywach; błędy
+5. Główne okno (dawniej: shell) ma pasek statusu na dole, ostylowany spójnie w trzech motywach; błędy
    wypisują na nim krótki komunikat.
 6. Gdy pliku logu nie da się utworzyć, aplikacja startuje mimo tego, a użytkownik
    dowiaduje się o tym z dialogu i z paska statusu.
@@ -120,7 +120,7 @@ Wyłączone świadomie, żeby nie zrealizować ryzyka nazwanego w roadmapie
 - **Logowanie połączenia z bazą i tego, z którą** — należy do **F-03** (nie ma
   jeszcze warstwy danych).
 - **Logowanie przełączania widoków, zmiany motywu, akcji okna.** User jawnie tego
-  nie wybrał; nawigację pokrywa `ShellTest` lepiej niż log.
+  nie wybrał; nawigację pokrywa `MainWindowTest` (dawniej: `ShellTest`) lepiej niż log.
 - **Wersja aplikacji z manifestu JAR-a.** W Fazie 2 stała w kodzie; odczyt
   `Implementation-Version` wymaga konfiguracji pakowania, czyli **F-04**.
 - **Weryfikacja katalogu roboczego launchera app-image.** Należy do **F-04**.
@@ -201,7 +201,7 @@ przeglądarkowe). Po domknięciu ostatniej fazy: `/10x-impl-review`, potem
 `StanLogowania`). Utrwalona konwencja repo jest inna i została zauważona dopiero
 przy pisaniu pierwszego testu: **nazwy typów są angielskie**
 (`MySmaugApplication`, `MainController`, `ThemeManager`, `WindowResizeHelper`,
-`ResourcesTest`, `ShellTest`), a **wnętrze polskie** — metody, pola, stałe,
+`ResourcesTest`, `MainWindowTest` (dawniej: `ShellTest`)), a **wnętrze polskie** — metody, pola, stałe,
 komentarze i komunikaty asercji. Decyzja usera przy starcie Fazy 1: idziemy za
 kodem, nie za planem. Obowiązujące nazwy:
 
@@ -572,14 +572,14 @@ przypadek (`przycinanieOpierASieNaZnacznikuCzasuZNazwyNieNaCzasieModyfikacji`),
 **File**: `src/main/java/hexatorn/mysmaug/logging/LogRotation.java`
 
 **Intent**: Wykryć zbyt duży plik logu **przy starcie**, zanim cokolwiek go
-otworzy do zapisu, i odsunąć go na bok pod nazwą z dopisaną datą — bez podmiany
+otworzy do zapisu, i zmienić jego nazwę na nazwę z dopisaną datą (archiwizacja) — bez podmiany
 pliku w trakcie działania aplikacji (patrz aneks powyżej).
 
 **Contract**: Metoda statyczna przyjmująca ścieżkę pliku logu, próg w bajtach i
 limit plików archiwalnych. Gdy plik nie istnieje albo mieści się w progu — nic nie
 robi. Gdy przekracza próg — `Files.move` na nazwę z dopisaną datą i czasem
-(sufiks sortowalny leksykograficznie = chronologicznie), potem przycina katalog
-do limitu, usuwając najstarsze nadmiarowe archiwa. Porażka (np. brak uprawnień)
+(sufiks sortowalny leksykograficznie = chronologicznie), potem usuwa najstarsze
+nadmiarowe archiwa, zostawiając ich tyle, ile wynosi limit. Porażka (np. brak uprawnień)
 jest **połykana** — ta sama zasada co `sondujKatalogLogow` w
 `MySmaugApplication.java:100-106`: rotacja nie może przerwać startu aplikacji.
 
@@ -619,8 +619,8 @@ zniknięcie z oryginalnej ścieżki i pojawienie się archiwum z tą samą treś
 
 - Kompilacja przechodzi: `./mvnw.cmd -q compile`
 - Cały zestaw testów zielony: `./mvnw.cmd test`
-- `RotacjaTest` dowodzi, że plik przekraczający próg zostaje odsunięty jako
-  archiwum (zniknięcie z oryginalnej ścieżki, treść zachowana)
+- `RotacjaTest` dowodzi, że plik przekraczający próg zostaje zarchiwizowany
+  (zmiana nazwy; zniknięcie z oryginalnej ścieżki, treść zachowana)
 - `RotacjaTest` dowodzi, że liczba plików archiwalnych jest ograniczona do
   zadanego limitu, z zachowaniem najnowszych
 - `RotacjaTest` dowodzi, że plik poniżej progu i brak pliku nie wywołują żadnej
@@ -737,7 +737,7 @@ handler właściwy dla wątku (ten ze `start()`), a dopiero w jego braku — han
 
 **Obserwacja 2 — wyjątek W TRAKCIE `start()`** (`entry-view.fxml`, sekcja domyślna, przemianowany →
 `NullPointerException` ze strażnika `requireNonNull` w `MainController.loadView`, rzucony
-synchronicznie z wnętrza `createShellScene()`): złapany **wyłącznie** przez wpięcie w `init()`.
+synchronicznie z wnętrza `createMainWindowScene()` (dawniej: `createShellScene()`)): złapany **wyłącznie** przez wpięcie w `init()`.
 Wpięcie w `start()` nie ma tu żadnego znaczenia — potwierdzone osobnym przełączeniem (init() aktywne /
 start() zakomentowane → złapane; init() zakomentowane / start() aktywne → **nic** nie trafia do logu).
 Mechanizm: wyjątek z wnętrza `start()` jest przechwytywany strukturalnie przez `LauncherImpl`
@@ -797,24 +797,24 @@ pojemność sesji się kończy — Fazy 5-7 są rozszerzeniem i mogą pójść o
 ### Overview
 
 Pierwsza faza rozszerzenia zakresu. Nowy, trwały element chrome aplikacji: pasek
-statusu na dole shella, ostylowany spójnie w trzech motywach, wraz z pierwszym
+statusu na dole głównego okna (dawniej: shell), ostylowany spójnie w trzech motywach, wraz z pierwszym
 realnym konsumentem — komunikatem o błędzie.
 
 Belka bez czegokolwiek do powiedzenia nie dałaby się sensownie zweryfikować, stąd
 budowa i pierwsze użycie w jednej fazie.
 
-### Aneks (2026-08-02): testy paska statusu w `ShellTest`, nie w osobnym `PasekStatusuTest`
+### Aneks (2026-08-02): testy paska statusu w `MainWindowTest` (dawniej: `ShellTest`), nie w osobnym `PasekStatusuTest`
 
 Kontrakt punktu 5 poniżej zakładał osobny plik `PasekStatusuTest.java` (`StatusBarTest`
 po mapowaniu nazw z aneksu Fazy 1). Decyzja usera przy starcie Fazy 5: testy paska
-statusu dopisane do istniejącego `src/test/java/hexatorn/mysmaug/controller/ShellTest.java`,
-bez nowego pliku. Javadoc klasy rozszerzony o pasek statusu jako drugi obszar
+statusu dopisane do istniejącego `src/test/java/hexatorn/mysmaug/controller/MainWindowTest.java`
+(dawniej: `ShellTest.java`), bez nowego pliku. Javadoc klasy rozszerzony o pasek statusu jako drugi obszar
 odpowiedzialności pokrywany w tym pliku. Tytuły kroków 5.3-5.5 w `## Progress`
-(„`PasekStatusuTest` dowodzi…") czytaj przez to mapowanie: dowód leży w `ShellTest`.
+(„`PasekStatusuTest` dowodzi…") czytaj przez to mapowanie: dowód leży w `MainWindowTest` (dawniej: `ShellTest`).
 
 ### Changes Required
 
-#### 1. Region `<bottom>` w shellu
+#### 1. Region `<bottom>` w głównym oknie (dawniej: shell)
 
 **File**: `src/main/resources/hexatorn/mysmaug/controller/main-view.fxml`
 
@@ -886,30 +886,30 @@ ma jedynego wołającego w teście, a obietnica ze stanu docelowego („błędy 
 na nim krótki komunikat") zostaje bez wykonawcy.
 
 **Contract**: Po wstrzyknięciu zależności do kontrolera w
-`MySmaugApplication.createShellScene` (linia 35, obok `setThemeManager`) —
+`MySmaugApplication.createMainWindowScene` (dawniej: `createShellScene`; linia 35, obok `setThemeManager`) —
 zarejestrowanie odbiornika komunikatów, którym `HandlerWyjatkow` wypycha krótki
 komunikat o błędzie. Wzorzec lustrzany do wstrzyknięcia `ThemeManager`: ten sam
 punkt i ta sama ścieżka, którą idą testy widoku. Odbiornik musi znosić brak
-konsumenta — wyjątek przed zmontowaniem shella nie może rzucić po raz drugi.
+konsumenta — wyjątek przed zmontowaniem głównego okna (dawniej: shell) nie może rzucić po raz drugi.
 Ten sam szew obsłuży bufor z Fazy 7 i potwierdzenie zapisu z S-01, bez drugiego
 mechanizmu.
 
 #### 5. Test paska statusu
 
-**File**: `src/test/java/hexatorn/mysmaug/controller/ShellTest.java` (rozszerzenie
+**File**: `src/test/java/hexatorn/mysmaug/controller/MainWindowTest.java` (dawniej: `ShellTest.java`; rozszerzenie
 istniejącej klasy — patrz aneks powyżej)
 
 **Intent**: Dowieść, że belka istnieje w drzewie scen i faktycznie pokazuje
 wypchnięty komunikat.
 
 **Contract**: TestFX, `@Tag("ui")`, `ApplicationExtension` — wzorzec z
-`ShellTest.java:32-34`. Scena budowana przez `MySmaugApplication.createShellScene()`,
-tą samą metodą, którą używa produkcja (`ShellTest.java:25-28`). Asercje: belka
+`MainWindowTest.java:32-34` (dawniej: `ShellTest.java`). Scena budowana przez `MySmaugApplication.createMainWindowScene()`
+(dawniej: `createShellScene()`), tą samą metodą, którą używa produkcja (`MainWindowTest.java:25-28`). Asercje: belka
 znaleziona po `fx:id`, po wypchnięciu komunikatu tekst na niej odpowiada, a
 komunikat błędu dostaje klasę CSS odróżniającą. Bariera
 `WaitForAsyncUtils.waitForFxEvents()` i wyciągnięcie wyjątku przez
 `checkException()` — bez tego test raportuje objaw kilka asercji dalej
-(`ShellTest.java:116-129`).
+(`MainWindowTest.java:116-129`, dawniej: `ShellTest.java`).
 
 ### Success Criteria
 
@@ -920,8 +920,8 @@ komunikat błędu dostaje klasę CSS odróżniającą. Bariera
 - `PasekStatusuTest` dowodzi obecności belki w drzewie scen
 - `PasekStatusuTest` dowodzi, że wypchnięty komunikat pojawia się na belce
 - `PasekStatusuTest` dowodzi odrębnej klasy CSS dla komunikatu błędu
-- `ShellTest` dowodzi, że komunikat informacyjny nie przykrywa aktywnego błędu (aneks 2026-08-02)
-- `ShellTest` dowodzi, że kolejny błąd podczas aktywnego pokazuje najnowszy komunikat z licznikiem stłumionych (aneks 2026-08-02)
+- `MainWindowTest` (dawniej: `ShellTest`) dowodzi, że komunikat informacyjny nie przykrywa aktywnego błędu (aneks 2026-08-02)
+- `MainWindowTest` (dawniej: `ShellTest`) dowodzi, że kolejny błąd podczas aktywnego pokazuje najnowszy komunikat z licznikiem stłumionych (aneks 2026-08-02)
 - `ResourcesTest` zielony po zmianie w FXML i CSS
 
 #### Manual Verification
@@ -965,7 +965,7 @@ oknach — kruche): rozbić na trzy testowalne warstwy, zgodnie z lekcją
 (`lessons.md:103-108`).
 
 1. **Budowa dialogu** (`ErrorDialog.zbuduj`) — czysta metoda zwracająca `Alert`
-   bez pokazywania. Test w `ShellTest` (rozbudowa istniejącej klasy, ten sam wzorzec
+   bez pokazywania. Test w `MainWindowTest` (dawniej: `ShellTest`; rozbudowa istniejącej klasy, ten sam wzorzec
    co aneks Fazy 5 — bez nowego pliku), asercje wprost na zwróconym obiekcie
    (`contentText`, węzeł stacktrace'u w `expandableContent`), bez CSS-selektorów po
    scenie. Wymaga `@Tag("ui")` — konstrukcja `Alert` potrzebuje żywego toolkitu
@@ -980,7 +980,7 @@ oknach — kruche): rozbić na trzy testowalne warstwy, zgodnie z lekcją
    tak jak dotąd; brak automatycznego testu na widoczność/zniknięcie okna.
 
 Skutek dla `## Progress`: kryteria 6.3-6.7 czytaj przez to mapowanie — dowód leży
-w `ShellTest` (budowa dialogu, stacktrace) i `ExceptionHandlerTest` (tłumienie,
+w `MainWindowTest` (dawniej: `ShellTest`; budowa dialogu, stacktrace) i `ExceptionHandlerTest` (tłumienie,
 zapis mimo tłumienia, inna klasa), nie w odrębnym `ErrorDialogTest`.
 
 ### Aneks (2026-08-08): dialog nie dziedziczył motywu — usterka wykryta przy weryfikacji manualnej 6.10
@@ -995,13 +995,13 @@ się wyłącznie nadpisaniem zmiennych CSS pod selektorem `.theme-fioletowy` (`s
 zdefiniowanym w arkuszu, którego dialog nie miał podpiętego — stąd wyglądał identycznie jak Jasny.
 
 **Naprawa, zgodnie z lekcją `lessons.md:19-24`:** `ErrorDialog.zbuduj`/`pokaz` dostają dodatkowy
-parametr — główną scenę shella. Kopiują na `DialogPane` dialogu: klasy stylu zaczynające się od
+parametr — główną scenę głównego okna (dawniej: shell). Kopiują na `DialogPane` dialogu: klasy stylu zaczynające się od
 `theme-` z roota głównej sceny oraz jej listę arkuszy stylów. Ponieważ nadpisanie Fioletowego to
 zmienne CSS (nie reguły na konkretnych selektorach komponentów), samo podpięcie arkusza i klasy
 wystarcza — AtlantaFX-owy skin `Alert`a, który już referencjonuje zmienne `-color-accent-*`,
 podchwytuje fiolet automatycznie, bez pisania nowych reguł w `styles.css`.
 
-Test-first: nowy test w `ShellTest` dowodzi mechanizmu (arkusz `styles.css` obecny na
+Test-first: nowy test w `MainWindowTest` (dawniej: `ShellTest`) dowodzi mechanizmu (arkusz `styles.css` obecny na
 `DialogPane` zbudowanego dialogu), nie efektu wizualnego — zgodnie z `test-plan.md` §7,
 wygląd weryfikuje wyłącznie przegląd na żywo.
 
@@ -1152,18 +1152,18 @@ bez niego nie ma jak zadziałać — więc idą w jednej fazie.
 ### Aneks (2026-08-02): bufor uogólniony na `ExceptionHandler`, nie tylko sonda zapisywalności
 
 Odkrycie przy weryfikacji manualnej Fazy 5 (kryterium 5.12): wyjątek rzucony w
-`init()` **przed** rejestracją odbiornika w `createShellScene()`/`start()` trafia dziś
+`init()` **przed** rejestracją odbiornika w `createMainWindowScene()` (dawniej: `createShellScene()`)/`start()` trafia dziś
 tylko do logu — pasek statusu milczy, bo `ExceptionHandler.odbiornikKomunikatow` jest
 wtedy `null` (zgodnie z kontraktem Fazy 5: „odbiornik musi znosić brak konsumenta").
 Pierwotny kontrakt tej fazy ograniczał bufor wyłącznie do sondy zapisywalności
 katalogu logów, co zostawiłoby **każdy inny** wyjątek zgłoszony przed zmontowaniem
-shella bez żadnej ścieżki do UI — luka nienazwana w pierwotnym planie.
+głównego okna (dawniej: shell) bez żadnej ścieżki do UI — luka nienazwana w pierwotnym planie.
 
 Decyzja usera: uogólnić mechanizm zamiast dublować go dla drugiego wąskiego
 przypadku. `ExceptionHandler` (nie `StanLogowania`) przechowuje **ostatni** komunikat
 zgłoszony, zanim odbiornik zdążył się zarejestrować, i wypycha go automatycznie w
-momencie rejestracji (`ustawOdbiornikKomunikatow`, wołane z `createShellScene` już od
-Fazy 5) — bez osobnego kroku „sprawdź bufor po zmontowaniu shella" w
+momencie rejestracji (`ustawOdbiornikKomunikatow`, wołane z `createMainWindowScene` (dawniej: `createShellScene`) już od
+Fazy 5) — bez osobnego kroku „sprawdź bufor po zmontowaniu głównego okna (dawniej: shell)" w
 `MySmaugApplication`/`MainController`. Zgodne z zapowiedzią z kontraktu punktu 4
 Fazy 5: „Ten sam szew obsłuży bufor z Fazy 7 i potwierdzenie zapisu z S-01, bez
 drugiego mechanizmu."
@@ -1176,6 +1176,164 @@ nadawców innych niż `uncaughtException`, i jak to spina się z dialogiem z Faz
 domknięcia przy realnym starcie tej fazy — tu zapisana jest **decyzja o zakresie**, nie
 gotowy projekt API.
 
+### Aneks (2026-08-08): rozstrzygnięcia przy realnym starcie Fazy 7 — API bufora, widoczność Kroku 0, warstwy testów
+
+Cztery decyzje podjęte przy implementacji, których punkty 0-3 poniżej celowo zostawiały
+otwartymi:
+
+1. **Widoczność `zresetujDlaTestu()` — publiczna, nie pakietowa.** Kontrakt Kroku 0
+   zakładał metodę pakietowo-prywatną, ale `MainWindowTest` (dawniej: `ShellTest`; pakiet `controller`) i
+   `LoggingTest`/`ExceptionHandlerTest` (pakiet `logging`) sięgają do **tej samej**,
+   dzielonej instancji `HANDLER_WYJATKOW` z `MySmaugApplication` (pakiet `app`) —
+   widoczność pakietowa zamykałaby dostęp testom spoza `logging`. Metoda publiczna,
+   wzorem już publicznych `createMainWindowScene()` (dawniej: `createShellScene()`)/`configureStage()` (te też istnieją
+   wyłącznie po to, żeby testy widoku szły tą samą ścieżką co produkcja). Dołożony
+   malutki accessor `MySmaugApplication.handlerWyjatkow()` z tego samego powodu.
+
+2. **API bufora: dwa niezależne kanały, nie jeden ogólny bufor.** `ExceptionHandler`
+   dostaje `zglosAwarieLogowania(String)` oraz dwa pola `zbuforowanyKomunikat` /
+   `zbuforowanyBlad`, buforowane i wypychane **osobno** — `ustawOdbiornikKomunikatow`
+   flushuje pierwszy, `ustawOdbiornikBledu` drugi. Symetryczne z istniejącą architekturą
+   dwóch niezależnych `Consumer`-ów (Faza 5/6) i nie wymaga zakładania kolejności
+   rejestracji obu kanałów. Dla kanału dialogu awaria jest reprezentowana przez nowy,
+   nigdy nie rzucany `LoggingState.Failure extends RuntimeException` — nośnik komunikatu
+   dla `ErrorDialog`, bez drugiej implementacji okna błędu.
+
+3. **Warstwy testów — decyzja usera w tej turze, wzorem aneksów Faz 5-6: rozbudowa
+   istniejącej klasy zamiast nowego pliku.** Kontrakt punktu 1 zakładał osobny plik
+   `StanLogowaniaTest.java` (`LoggingStateTest` po mapowaniu nazw z aneksu Fazy 1).
+   Dowód sondy zapisywalności trafił zamiast tego do **`LoggingTest`** (Faza 1) — user
+   ocenił, że to wciąż „czy logowanie działa". Przy tej samej okazji **`RotationTest`**
+   (Faza 3) też połączony do `LoggingTest` — dziś jedna klasa niesie dowód: zapisu z
+   diakrytykami, sondy zapisywalności i rotacji, wszystkie bez UI. Skutek: kryteria
+   7.3/7.6 poniżej („`StanLogowaniaTest` dowodzi...") czytaj przez to mapowanie — dowód
+   sondy leży w `LoggingTest.zapisywalnyKatalogDajeSukcesSondy` i
+   `.katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania`.
+
+   Dowód bufora (kryteria 7.4/7.5 — komunikat na belce, dialog przy awarii) rozbity
+   podobnie jak Fazy 6: mechanizm bufora obu kanałów (buforowanie **i** natychmiastowe
+   wypchnięcie, gdy odbiorniki już zarejestrowane) dowiedziony w `ExceptionHandlerTest`
+   plain-consumerami, bez UI — `awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji`
+   i `awariaZgloszonaGdyOdbiornikiJuzZarejestrowaneTrafiaNatychmiastBezBuforowania`.
+   Integracja przez produkcyjną ścieżkę (`MySmaugApplication.createMainWindowScene()`, dawniej: `createShellScene()`)
+   dowiedziona w `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu`
+   (dawniej: `ShellTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemShellaTrafiaNaBelkePoZmontowaniu`)
+   (pasek statusu) i `.brakZbuforowanejAwariiLogowaniaZostawiaBelkeStatusuMilczaca` (cisza).
+   **Realne pokazanie się okna `Alert` w tym scenariuszu zostaje w kryteriach manualnych
+   (7.9)** — ta sama granica, którą Faza 6 już ustaliła dla `ErrorDialog.pokaz`:
+   automatyzacja wymagałaby zarządzania oknem między testami (ryzyko wycieku), a Faza 6
+   już raz świadomie zostawiła to przeglądowi na żywo zamiast dokładać zarządzanie oknem
+   do testu. Dialog dostaje więc dowód jednostkowy (odbiornik wywołany z właściwym
+   `Throwable`) plus manualne potwierdzenie na ekranie — nie automatyczny dowód
+   „faktycznie widoczne okno".
+
+4. **`zresetujDlaTestu()` w `@BeforeEach`+`@AfterEach` tej samej metody `MainWindowTest` (dawniej: `ShellTest`).**
+   JUnit5 wykonuje `BeforeEachCallback` rozszerzeń (w tym `@Start` z TestFX) **przed**
+   zwykłymi `@BeforeEach` klasy testowej — reset więc zawsze ląduje po tym, jak `@Start`
+   już zbudował scenę dla danego testu, co jest zamierzone: dla testów bufora zeruje to
+   odbiorniki zarejestrowane przez `@Start`, dając czysty punkt startowy do ręcznego
+   wywołania `createMainWindowScene()` (dawniej: `createShellScene()`) wewnątrz treści testu.
+
+### Aneks (2026-08-08): dialog nie pokazywał się przy realnej awarii — usterka wykryta przy weryfikacji manualnej 7.9
+
+Weryfikacja manualna 7.9 (katalog `log/` zastąpiony plikiem, `./mvnw.cmd javafx:run`) pokazała:
+belka statusu poprawnie niosła komunikat błędu, ale okno dialogu **nie było widoczne**. Zgłoszone
+przez usera jako podejrzenie błędu planu — po analizie to nie błąd kontraktu (Success Criteria
+7.9 od początku wymagały obu: dialogu **i** komunikatu na belce), tylko usterka kolejności w
+implementacji tej fazy.
+
+**Przyczyna:** `MySmaugApplication.createMainWindowScene()` (dawniej: `createShellScene()`) rejestruje oba odbiorniki — status
+(`ustawOdbiornikKomunikatow`) i dialog (`ustawOdbiornikBledu`) — **przed** wywołaniem `stage.show()`
+w `start()` (`createMainWindowScene()` jest argumentem `configureStage(stage, createMainWindowScene())`,
+więc wykonuje się w całości pierwszy). Gdy w buforze `ExceptionHandler` czeka awaria sprzed
+zmontowania głównego okna (dawniej: shell) (dokładnie scenariusz Fazy 7), rejestracja `ustawOdbiornikBledu` **od razu**
+wypycha ją do konsumenta — a ten (sprzed poprawki) wołał `ErrorDialog.pokaz(...)` synchronicznie,
+bo `Platform.isFxApplicationThread()` jest już `true` na tym etapie `start()`. Skutek: `Alert.show()`
+wykonuje się, zanim `stage.show()` w ogóle padnie — a moment później główne, dopiero co pokazane
+okno ląduje **na wierzchu**, przykrywając dialog w ułamku sekundy. Belka nie miała tego problemu,
+bo `MainController.pokazBlad` i tak owija aktualizację w `Platform.runLater` (etykieta, nie osobne
+okno — kwestia z-orderu jej nie dotyczy).
+
+**Naprawa (test-first niemożliwy do sensownego zastosowania — patrz uzasadnienie niżej):**
+`MySmaugApplication.createMainWindowScene()` (dawniej: `createShellScene()`), konsument `ustawOdbiornikBledu` owinięty w
+`Platform.runLater(() -> ErrorDialog.pokaz(...))`. Gdy wypychany od razu (bufor Fazy 7), pokazanie
+dialogu ląduje na **kolejnym** pulsie pętli zdarzeń JavaFX — czyli zawsze **po** zakończeniu
+`start()` (a więc po `stage.show()`), więc Alert staje się oknem pokazanym jako ostatnie i zostaje
+na wierzchu. Dla zwykłej ścieżki (Faza 6 — realny wyjątek już po starcie aplikacji) różnica jest
+nieobserwowalna, bo główne okno jest już widoczne niezależnie od kolejności.
+
+Poprawka **świadomie nie trafiła do `ExceptionHandler`** (klasa bez zależności JavaFX, testowana
+dziś bez `@Tag("ui")` — dodanie tam `Platform.runLater` zepsułoby istniejące testy w
+`ExceptionHandlerTest`, które wołają `zglosAwarieLogowania`/`uncaughtException` bez żywego
+toolkitu). Poprawka trafiła do jedynego miejsca, które już zakłada żywy toolkit JavaFX i już
+importuje `javafx.application.Application` — `MySmaugApplication.createMainWindowScene()` (dawniej: `createShellScene()`).
+
+**Bez nowego testu automatycznego.** Usterka dotyczy kolejności pokazywania się **okien** na
+ekranie (z-order), nie stanu obiektów — dokładnie ten rodzaj weryfikacji, który plan świadomie
+zostawia przeglądowi na żywo (`## Testing Strategy` → „Czego świadomie nie testujemy
+automatycznie"; ten sam wzorzec co „Zaakceptowana granica" w aneksie Fazy 6 dla natywnego paska
+tytułu `Alert`a). Test jednostkowy dowodzący, że konsument wywołuje `Platform.runLater` zamiast
+`ErrorDialog.pokaz` bezpośrednio, testowałby mechanizm, nie efekt — a efekt (czy dialog faktycznie
+wyląduje na wierzchu) zależy od zachowania menedżera okien systemu, poza zasięgiem JUnit/TestFX.
+Istniejące testy (`ExceptionHandlerTest` — mechanizm bufora; `MainWindowTest` (dawniej: `ShellTest`) — pasek statusu po
+zmontowaniu) już dowodzą, że **odbiornik dialogu jest wywoływany** z właściwym `Throwable`; to, co
+było zepsute, leżało wyłącznie w warstwie „co się faktycznie dzieje na ekranie po tym wywołaniu".
+
+**Wymagana ponowna weryfikacja 7.9** na żywej aplikacji po tej poprawce.
+
+### Aneks (2026-08-08): nagłówek dialogu pokazywał nazwę klasy zamiast komunikatu — usterka zgłoszona przez usera
+
+Przy weryfikacji manualnej user zauważył: nagłówek dialogu dla awarii logowania brzmiał „Wystąpił
+nieoczekiwany błąd: Failure" — nic nie mówiąc o przyczynie (`Failure` to sama nazwa klasy
+`LoggingState.Failure`, nośnika bez treści w nazwie). Przyczyna: `ErrorDialog.zbuduj` od Fazy 6
+budował nagłówek wyłącznie z `wyjatek.getClass().getSimpleName()` — nigdy nie sięgał po
+`wyjatek.getMessage()`, choć to właśnie tam siedzi konkret („nie udało się przygotować pliku logu
+w ..., przyczyna: ..."), dostępny dziś użytkownikowi wyłącznie po rozwinięciu stacktrace'u.
+
+**Naprawa (test-first), ogólna, nie tylko dla Fazy 7:** `ErrorDialog.zbuduj` pokazuje w nagłówku
+`wyjatek.getMessage()`, gdy jest niepusty; fallback na starą treść (`"Wystąpił nieoczekiwany błąd: "
++ nazwaKlasy`) tylko gdy wyjątek naprawdę nie niesie komunikatu. Korzysta na tym też Faza 4/6 —
+np. strażniki `Objects.requireNonNull` w tym repo mają już czytelne komunikaty
+(`"Brak zasobu FXML: " + ścieżka`), które teraz trafiają wprost do nagłówka zamiast zostać
+przykryte generycznym „NullPointerException". Dwa nowe testy w `MainWindowTest` (dawniej: `ShellTest`):
+`dialogBleduPokazujeKomunikatWyjatkuWNaglowkuGdyDostepny` i
+`dialogBleduUzywaOgolnegoNaglowkaGdyWyjatekBezKomunikatu` (fallback). Bez zmian w istniejących
+testach — żaden wcześniej nie asercjonował na `getHeaderText()`.
+
+### Aneks (2026-08-08): komunikat awarii logowania — za dużo szumu, za mało konkretu, fałszywa obietnica w treści
+
+Trzy uwagi usera po zobaczeniu realnego dialogu na żywej aplikacji:
+
+1. Nagłówek „Nie udało się przygotować pliku logu w G:\...\log\mysmaug.log:
+   log\zapis-probny-31700361094800" niósł surowy szczegół techniczny (nazwę pliku próbnego z
+   `System.nanoTime()`) — szum, nie informacja. Powinien wprost nazwać rodzaj problemu (brak praw
+   zapisu), jeśli da się go rozpoznać z wyjątku; jeśli nie — powiedzieć „prawdopodobnie".
+2. Treść „Pełny zapis zdarzenia znajduje się w pliku logu" to obietnica, która akurat przy TEJ
+   awarii bywa fałszywa — jeśli problem dotyczy tylko katalogu (nie istniejącego pliku), Logback
+   może dalej dopisywać normalnie; jeśli problemem jest coś innego (np. brak miejsca na dysku),
+   zapis może się w ogóle nie udać. Dialog nie powinien zapewniać o czymś, czego sam jest
+   zaprzeczeniem.
+
+**Naprawa (test-first):**
+
+- `LoggingState.zbadajZapisywalnosc` łapie teraz `AccessDeniedException` osobno od ogólnego
+  `IOException`: jednoznaczna odmowa praw daje stanowczy komunikat („Brak praw zapisu do katalogu
+  logów lub pliku logu (`<ścieżka>`)."), inna awaria I/O (katalog zastąpiony plikiem, brak miejsca
+  na dysku) daje ostrożny („Prawdopodobnie brak praw zapisu do katalogu logów lub pliku logu
+  (`<ścieżka>`)."). Ścieżka pliku logu wbudowana w komunikat tu, nie dublowana wyżej —
+  `MySmaugApplication.init()` przekazuje `wynikSondy.przyczyna()` do `zglosAwarieLogowania`
+  wprost, bez własnego prefiksu ze ścieżką.
+- `ErrorDialog.zbuduj` rozpoznaje `LoggingState.Failure` i pokazuje dla niego inną treść: „Ścieżka
+  pliku logu: `<ścieżka>`. Zapis do niego może być niepełny albo się nie udać." — bez obietnicy
+  „pełny zapis". Dla zwykłych wyjątków (Faza 4/6) stara treść zostaje, bo tam jest prawdziwa.
+
+Nowe/rozszerzone testy: `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania`
+(asercja na „Prawdopodobnie brak praw zapisu"),
+`LoggingTest.istniejacyPlikLoguTylkoDoOdczytuDajeAwarieSondyMimoZeKatalogPozwalaTworzycNowePliki`
+(asercja na „Brak praw zapisu", bez „Prawdopodobnie"),
+`MainWindowTest.dialogAwariiLogowaniaNieObiecujePelnegoZapisuWPlikuLogu` (dawniej: `ShellTest`). Dwa zielone przebiegi
+potwierdzone.
+
 ### Changes Required
 
 #### 0. Izolacja testowa handlera (krok wstępny, przed punktem 1)
@@ -1184,17 +1342,17 @@ gotowy projekt API.
 
 **Intent**: Domknąć znalezisko F2 z impl-review Fazy 6 (`reviews/impl-review-phase-6.md`),
 zanim ta faza zacznie realnie wołać `HANDLER_WYJATKOW` w testach. `HANDLER_WYJATKOW`
-w `MySmaugApplication` to jedna, dzielona `static` instancja; `createShellScene()`
-nadpisuje jej odbiorniki przy każdym wywołaniu. W produkcji nieszkodliwe (`start()`
+w `MySmaugApplication` to jedna, dzielona `static` instancja; `createMainWindowScene()`
+(dawniej: `createShellScene()`) nadpisuje jej odbiorniki przy każdym wywołaniu. W produkcji nieszkodliwe (`start()`
 woła raz), ale `StanLogowaniaTest` (TestFX, punkt 3 niżej) będzie pierwszym testem w
-tym repo, który realnie ćwiczy `HANDLER_WYJATKOW` przez `createShellScene()` zamiast
-wołać komponent wprost — bez resetu stanu `pokazaneKlasy` i zarejestrowanych
+tym repo, który realnie ćwiczy `HANDLER_WYJATKOW` przez `createMainWindowScene()` (dawniej: `createShellScene()`) zamiast
+wołać komponent wprost — bez resetu stanu `tlumioneKlasyBledow` i zarejestrowanych
 odbiorników mogłyby przeciekać między przebiegami testów (np. stłumiony dialog w
 jednym teście gasi go w kolejnym, który tej samej klasy wyjątku się spodziewa).
 
 **Contract**: Pakietowo-prywatna metoda resetu w `ExceptionHandler` (np.
-`zresetujDlaTestu()`) czyszcząca `pokazaneKlasy` i zerująca zarejestrowane
-odbiorniki. Wołana z `@BeforeEach`/`@AfterEach` w `ShellTest`/`StanLogowaniaTest`
+`zresetujDlaTestu()`) czyszcząca `tlumioneKlasyBledow` i zerująca zarejestrowane
+odbiorniki. Wołana z `@BeforeEach`/`@AfterEach` w `MainWindowTest` (dawniej: `ShellTest`)/`StanLogowaniaTest`
 wszędzie tam, gdzie test dotyka `HANDLER_WYJATKOW` (nie dotyczy testów wołających
 `ErrorDialog.zbuduj` czy `ExceptionHandler` wprost, jak dziś w Fazie 6 — te mają
 własne, świeże instancje). Realizacja **przed** punktem 1 tej fazy, żeby
@@ -1215,7 +1373,7 @@ do pokazania użytkownikowi. Sonda nie może przerwać startu aplikacji — jej
 porażka jest danymi, nie wyjątkiem. Wołana z `MySmaugApplication.init()` (Faza 2
 już tam sonduje katalog — ta faza dokłada zapamiętanie wyniku).
 
-#### 2. Opróżnienie bufora po zmontowaniu shella
+#### 2. Opróżnienie bufora po zmontowaniu głównego okna (dawniej: shell)
 
 **File**: `src/main/java/hexatorn/mysmaug/logging/ExceptionHandler.java`
 
@@ -1224,7 +1382,7 @@ na czym go pokazać — automatycznie, bez osobnego kroku odpytania bufora w
 `MySmaugApplication`/`MainController` (patrz aneks powyżej: bufor przeniesiony do
 `ExceptionHandler`, ten sam kanał co Faza 5).
 
-**Contract**: `ustawOdbiornikKomunikatow` (wołane z `createShellScene` już od Fazy 5,
+**Contract**: `ustawOdbiornikKomunikatow` (wołane z `createMainWindowScene` (dawniej: `createShellScene`) już od Fazy 5,
 bez zmian w punkcie wywołania) — jeśli w buforze czeka komunikat sprzed rejestracji,
 wypchnięcie go natychmiast do nowo zarejestrowanego odbiornika i wyczyszczenie
 bufora, żeby nie wrócił przy kolejnej rejestracji. Dialog przez ten sam komponent co
@@ -1241,7 +1399,7 @@ przerywa startu.
 
 **Contract**: Część bez UI: sonda wskazująca katalog niezapisywalny zwraca stan
 awarii z przyczyną, **bez rzucania**. Część TestFX (`@Tag("ui")`): przy buforze
-niosącym awarię po zmontowaniu shella pasek statusu pokazuje komunikat błędu i
+niosącym awarię po zmontowaniu głównego okna (dawniej: shell) pasek statusu pokazuje komunikat błędu i
 pojawia się dialog; przy buforze pustym belka milczy i dialogu nie ma. Druga
 połowa jest istotna — bez niej przeszłaby implementacja pokazująca ostrzeżenie
 zawsze.
@@ -1366,7 +1524,7 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
   (Faza 6) dialog błędu ma natywny pasek Windows — zaakceptowana granica, patrz aneks
   Fazy 6 „Zaakceptowana granica". Nie należy do F-02 ani do żadnej dziś nazwanej zmiany.
 - **Zaparkowane przy impl-review Fazy 6 (2026-08-08):** kontrakt punktu 3 Fazy 6
-  wymienia własność (e) — bezpieczeństwo `ExceptionHandler.pokazaneKlasy` przy wielu
+  wymienia własność (e) — bezpieczeństwo `ExceptionHandler.tlumioneKlasyBledow` przy wielu
   wątkach — ale żaden test jej nie dowodzi (dowiedzione wyłącznie inspekcją kodu:
   `ConcurrentHashMap.newKeySet()` + atomowe `add`). Decyzja usera: nie pisać testu
   współbieżności teraz — `grep` po `src/main` nie znalazł żadnego wątku w tle
@@ -1374,6 +1532,18 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
   realnego producenta. Dopisać test współbieżności, gdy aplikacja faktycznie zacznie
   spawnować wątki robocze (prawdopodobny kandydat: operacje na bazie w **F-03** albo
   późniejszym slice'u).
+- **Zaparkowane (decyzja usera): czas życia tłumika błędów.** `tlumioneKlasyBledow` w
+  `ExceptionHandler` tłumi dialog dla danej klasy wyjątku do końca sesji. Pożądane
+  zachowanie: tłumik wygasa po ograniczonym czasie (np. 2 minuty), żeby nie zalewać
+  użytkownika powtórzonymi dialogami, ale błąd rzucany nieprzerwanie nie przepada —
+  po wygaśnięciu dialog pokazuje się ponownie. Do rozstrzygnięcia przy planowaniu:
+  czas liczony od **pokazania dialogu**, nie od ostatniego wystąpienia (przy liczeniu od
+  ostatniego wystąpienia ciągły błąd nigdy by nie wrócił); czy po wygaśnięciu dialog
+  ma informować o liczbie stłumionych wystąpień; struktura (mapa klasa → czas z atomowym
+  sprawdzeniem i wpisem, bo dziś gwarancję daje atomowe `add`); wstrzykiwany `Clock`
+  w teście zamiast czekania. Log nadal dostaje komplet wystąpień. TODO w kodzie:
+  `ExceptionHandler`, przy polu `tlumioneKlasyBledow`. Tryb realizacji: `/10x-new` →
+  `/10x-frame` → `/10x-plan` → `/10x-tdd`.
 
 ## References
 
@@ -1386,7 +1556,7 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
   podłogi dla testów wyprowadzanych z kodu, brak headless na JFX 25 (§7)
 - PRD: `context/foundation/prd.md` — NFR Data durability, NFR Localization,
   NFR Portability
-- Wzorzec testu widoku: `src/test/java/hexatorn/mysmaug/controller/ShellTest.java`
+- Wzorzec testu widoku: `src/test/java/hexatorn/mysmaug/controller/MainWindowTest.java` (dawniej: `ShellTest.java`)
 - Wzorzec testu wyprowadzanego z kodu: `src/test/java/hexatorn/mysmaug/ResourcesTest.java`
 - Wzorzec komentarza o module-path: `pom.xml:98-105`
 - Dokumentacja Logbacka (przez `ctx7`): `RollingFileAppender`,
@@ -1446,7 +1616,7 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 
 - [x] 3.1 Kompilacja przechodzi: `./mvnw.cmd -q compile` — cf202c2
 - [x] 3.2 Cały zestaw testów zielony: `./mvnw.cmd test` — cf202c2
-- [x] 3.3 `RotacjaTest` dowodzi, że plik przekraczający próg zostaje odsunięty jako archiwum — cf202c2
+- [x] 3.3 `RotacjaTest` dowodzi, że plik przekraczający próg zostaje zarchiwizowany (zmiana nazwy) — cf202c2
 - [x] 3.4 `RotacjaTest` dowodzi, że liczba plików archiwalnych jest ograniczona do limitu, z zachowaniem najnowszych — cf202c2
 - [x] 3.5 `RotacjaTest` dowodzi, że plik poniżej progu i brak pliku nie wywołują żadnej zmiany — cf202c2
 
@@ -1478,16 +1648,16 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 
 - [x] 5.1 Kompilacja przechodzi: `./mvnw.cmd -q compile` — 87f4c2a
 - [x] 5.2 Cały zestaw testów zielony: `./mvnw.cmd test` — 87f4c2a
-- [x] 5.3 `PasekStatusuTest` dowodzi obecności belki w drzewie scen — 87f4c2a, dowód w `ShellTest` (patrz aneks Fazy 5)
-- [x] 5.4 `PasekStatusuTest` dowodzi, że wypchnięty komunikat pojawia się na belce — 87f4c2a, dowód w `ShellTest` (patrz aneks Fazy 5)
-- [x] 5.5 `PasekStatusuTest` dowodzi odrębnej klasy CSS dla komunikatu błędu — 87f4c2a, dowód w `ShellTest` (patrz aneks Fazy 5)
+- [x] 5.3 `PasekStatusuTest` dowodzi obecności belki w drzewie scen — 87f4c2a, dowód w `MainWindowTest` (dawniej: `ShellTest`; patrz aneks Fazy 5)
+- [x] 5.4 `PasekStatusuTest` dowodzi, że wypchnięty komunikat pojawia się na belce — 87f4c2a, dowód w `MainWindowTest` (dawniej: `ShellTest`; patrz aneks Fazy 5)
+- [x] 5.5 `PasekStatusuTest` dowodzi odrębnej klasy CSS dla komunikatu błędu — 87f4c2a, dowód w `MainWindowTest` (dawniej: `ShellTest`; patrz aneks Fazy 5)
 - [x] 5.6 `ResourcesTest` zielony po zmianie w FXML i CSS — 87f4c2a
-- [x] 5.13 `ShellTest` dowodzi, że komunikat informacyjny nie przykrywa aktywnego błędu (aneks 2026-08-02) — 87f4c2a
-- [x] 5.14 `ShellTest` dowodzi, że kolejny błąd podczas aktywnego pokazuje najnowszy komunikat z licznikiem stłumionych (aneks 2026-08-02) — 87f4c2a
+- [x] 5.13 `MainWindowTest` (dawniej: `ShellTest`) dowodzi, że komunikat informacyjny nie przykrywa aktywnego błędu (aneks 2026-08-02) — 87f4c2a
+- [x] 5.14 `MainWindowTest` (dawniej: `ShellTest`) dowodzi, że kolejny błąd podczas aktywnego pokazuje najnowszy komunikat z licznikiem stłumionych (aneks 2026-08-02) — 87f4c2a
 
 #### Manual
 
-- [x] 5.7 Inscenizacja czerwieni dla `PasekStatusuTest` — 87f4c2a, dowód w `ShellTest` (patrz aneks Fazy 5): opróżnienie ciał `pokazStatus`/`pokazBlad` dało czerwień na głównej asercji dla obu oryginalnych testów; testy 5.13/5.14 (aneks priorytetu/licznika) napisane i uruchomione przed logiką, czerwień na dokładnej treści oczekiwanego komunikatu
+- [x] 5.7 Inscenizacja czerwieni dla `PasekStatusuTest` — 87f4c2a, dowód w `MainWindowTest` (dawniej: `ShellTest`; patrz aneks Fazy 5): opróżnienie ciał `pokazStatus`/`pokazBlad` dało czerwień na głównej asercji dla obu oryginalnych testów; testy 5.13/5.14 (aneks priorytetu/licznika) napisane i uruchomione przed logiką, czerwień na dokładnej treści oczekiwanego komunikatu
 - [x] 5.8 Dwa zielone przebiegi pod rząd dla testów UI — 87f4c2a
 - [x] 5.9 Przegląd wizualny w trzech motywach — kontrast, brak zlania, spójna wysokość — 87f4c2a
 - [x] 5.10 Komunikat błędu wizualnie odróżnialny od zwykłego statusu — 87f4c2a
@@ -1499,18 +1669,18 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 #### Automated
 
 - [x] 6.1 Kompilacja przechodzi: `./mvnw.cmd -q compile` — 3278ead
-- [x] 6.2 Cały zestaw testów zielony: `./mvnw.cmd test` — 3278ead — 39/39, w tym 8 w `ShellTest`
+- [x] 6.2 Cały zestaw testów zielony: `./mvnw.cmd test` — 3278ead — 39/39, w tym 8 w `MainWindowTest` (dawniej: `ShellTest`)
       (poprawka dziedziczenia motywu z aneksu Fazy 6 dołożyła jeden test)
 - [x] 6.3 `DialogBleduTest` dowodzi pokazania dialogu przy pierwszym wyjątku — dowód w `ExceptionHandlerTest.pierwszyWyjatekDanejKlasyWywolujeOdbiornikBledu` (patrz aneks Fazy 6) — 3278ead
 - [x] 6.4 `DialogBleduTest` dowodzi, że powtórka tej samej klasy nie pokazuje dialogu — dowód w `ExceptionHandlerTest.powtorkaTejSamejKlasyNieWywolujeOdbiornikaBleduAleTrafiaDoLoga` (patrz aneks Fazy 6) — 3278ead
 - [x] 6.5 `DialogBleduTest` dowodzi, że powtórka trafia do logu mimo stłumienia — dowód w tym samym teście co 6.4 (patrz aneks Fazy 6) — 3278ead
 - [x] 6.6 `DialogBleduTest` dowodzi pokazania dialogu dla innej klasy wyjątku — dowód w `ExceptionHandlerTest.wyjatekInnejKlasyWywolujeOdbiornikBleduPonownie` (patrz aneks Fazy 6) — 3278ead
-- [x] 6.7 `DialogBleduTest` dowodzi obecności stacktrace'u w treści rozszerzonej — dowód w `ShellTest.dialogBleduZawieraKomunikatSciezkeLoguIStacktrace` (patrz aneks Fazy 6) — 3278ead
+- [x] 6.7 `DialogBleduTest` dowodzi obecności stacktrace'u w treści rozszerzonej — dowód w `MainWindowTest.dialogBleduZawieraKomunikatSciezkeLoguIStacktrace` (dawniej: `ShellTest`; patrz aneks Fazy 6) — 3278ead
 
 #### Manual
 
-- [x] 6.8 Inscenizacja czerwieni — przed tłumieniem pojawia się drugi dialog — dowód zastępczy: chwilowe wyłączenie strażnika `pokazaneKlasy.add(...)` (`if (true || ...)`) dało czerwień na `powtorkaTejSamejKlasyNieWywolujeOdbiornikaBleduAleTrafiaDoLoga` (oczekiwano 1 wywołania, dostano 2); po przywróceniu strażnika zielono — patrz aneks Fazy 6 o rozbiciu testów — 3278ead
-- [x] 6.9 Dwa zielone przebiegi pod rząd dla testów UI — `ShellTest` zielony w dwóch kolejnych przebiegach `./mvnw.cmd test` — 3278ead
+- [x] 6.8 Inscenizacja czerwieni — przed tłumieniem pojawia się drugi dialog — dowód zastępczy: chwilowe wyłączenie strażnika `tlumioneKlasyBledow.add(...)` (`if (true || ...)`) dało czerwień na `powtorkaTejSamejKlasyNieWywolujeOdbiornikaBleduAleTrafiaDoLoga` (oczekiwano 1 wywołania, dostano 2); po przywróceniu strażnika zielono — patrz aneks Fazy 6 o rozbiciu testów — 3278ead
+- [x] 6.9 Dwa zielone przebiegi pod rząd dla testów UI — `MainWindowTest` (dawniej: `ShellTest`) zielony w dwóch kolejnych przebiegach `./mvnw.cmd test` — 3278ead
 - [x] 6.10 Przegląd na żywej aplikacji — dialog czytelny w trzech motywach, stacktrace kopiowalny
       — potwierdzone po trzech iteracjach naprawy (patrz aneksy Fazy 6: mechanizm kopiowania,
       reguła CSS nagłówka, źródło arkusza stylów root vs scena). Natywny pasek tytułu Windows
@@ -1522,17 +1692,17 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 
 #### Automated
 
-- [ ] 7.1 Kompilacja przechodzi: `./mvnw.cmd -q compile`
-- [ ] 7.2 Cały zestaw testów zielony: `./mvnw.cmd test`
-- [ ] 7.3 `StanLogowaniaTest` dowodzi, że sonda zwraca stan awarii bez rzucania wyjątku
-- [ ] 7.4 `StanLogowaniaTest` dowodzi komunikatu na pasku statusu przy awarii
-- [ ] 7.5 `StanLogowaniaTest` dowodzi pokazania dialogu przy awarii
-- [ ] 7.6 `StanLogowaniaTest` dowodzi ciszy przy braku awarii
+- [x] 7.1 Kompilacja przechodzi: `./mvnw.cmd -q compile` — 6a044ea
+- [x] 7.2 Cały zestaw testów zielony: `./mvnw.cmd test` — 50/50 (trzy przebiegi pod rząd, ostatni po zdjęciu blokady ACL użytej do 7.9-7.11) — 6a044ea
+- [x] 7.3 `StanLogowaniaTest` dowodzi, że sonda zwraca stan awarii bez rzucania wyjątku — dowód w `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania` (patrz aneks Fazy 7) — 6a044ea
+- [x] 7.4 `StanLogowaniaTest` dowodzi komunikatu na pasku statusu przy awarii — dowód w `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu` (dawniej: `ShellTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemShellaTrafiaNaBelkePoZmontowaniu`; patrz aneks Fazy 7) — 6a044ea
+- [x] 7.5 `StanLogowaniaTest` dowodzi pokazania dialogu przy awarii — dowód jednostkowy w `ExceptionHandlerTest.awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji` (odbiornik dialogu wywołany); realne pokazanie okna zostaje manualne, 7.9 (patrz aneks Fazy 7) — 6a044ea
+- [x] 7.6 `StanLogowaniaTest` dowodzi ciszy przy braku awarii — dowód w `MainWindowTest.brakZbuforowanejAwariiLogowaniaZostawiaBelkeStatusuMilczaca` (dawniej: `ShellTest`; patrz aneks Fazy 7) — 6a044ea
 
 #### Manual
 
-- [ ] 7.7 Inscenizacja czerwieni dla przypadku awarii
-- [ ] 7.8 Dwa zielone przebiegi pod rząd dla testów UI
-- [ ] 7.9 Wymuszona realna awaria — aplikacja startuje, pokazuje dialog i komunikat na belce
-- [ ] 7.10 Po przywróceniu uprawnień aplikacja startuje cicho
-- [ ] 7.11 Komunikat mówi, gdzie log miał powstać
+- [x] 7.7 Inscenizacja czerwieni dla przypadku awarii — sonda: atrapa zawsze-sukces dała czerwień na `katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania`; bufor: atrapa pustej metody dała czerwień na obu testach bufora w `ExceptionHandlerTest` (patrz sesja implementacji) — 6a044ea
+- [x] 7.8 Dwa zielone przebiegi pod rząd dla testów UI — `MainWindowTest` (dawniej: `ShellTest`) dwa razy z rzędu, potem cały zestaw (46/46) dwa razy z rzędu — 6a044ea
+- [x] 7.9 Wymuszona realna awaria — aplikacja startuje, pokazuje dialog i komunikat na belce — potwierdzone przez usera na żywej aplikacji (`icacls` deny na `log\mysmaug.log`, `WD`), po poprawkach: kolejności pokazania dialogu (aneks „dialog nie pokazywał się..."), treści nagłówka i treści dialogu (aneks „komunikat awarii logowania...") — 6a044ea
+- [x] 7.10 Po przywróceniu uprawnień aplikacja startuje cicho — potwierdzone przez usera (`icacls /remove:d`, potem cichy start) — 6a044ea
+- [x] 7.11 Komunikat mówi, gdzie log miał powstać — potwierdzone: nagłówek i treść dialogu niosą bezwzględną ścieżkę pliku logu (patrz aneks „komunikat awarii logowania...") — 6a044ea

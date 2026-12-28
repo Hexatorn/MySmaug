@@ -17,7 +17,7 @@ Grep po `System.out`, `printStackTrace`, `Logger` w `src/` nie daje ani jednego
 trafienia; roadmapa potwierdza baseline *„Observability: absent"*. Istnieją już dwie
 ścieżki błędu, które wchłaniają wyjątek bez śladu: `MainController.loadView`
 (`IOException` → `UncheckedIOException`) i strażniki `Objects.requireNonNull` przy
-lookupie FXML. Shell nie ma regionu `<bottom>` — paska statusu trzeba zbudować.
+lookupie FXML. Główne okno (dawniej: shell) nie ma regionu `<bottom>` — paska statusu trzeba zbudować.
 Build jest modularny (JPMS) i idzie przez jlink, więc każda nowa zależność musi
 trafić na module-path jako nazwany moduł.
 
@@ -27,7 +27,7 @@ Uruchomienie tworzy `log/mysmaug.log` z nagłówkiem opisującym środowisko (we
 system, nazwa komputera, ścieżka logu) i wpisami o starcie oraz zakończeniu sesji.
 Plik rotuje po 1 MB, historia trzyma trzy pliki, polskie diakrytyki przeżywają zapis.
 Nieobsłużony wyjątek trafia do logu ze stacktrace'em i pokazuje użytkownikowi dialog
-ze zwijanymi szczegółami — raz na typ wyjątku w sesji. Shell ma pasek statusu
+ze zwijanymi szczegółami — raz na typ wyjątku w sesji. Główne okno (dawniej: shell) ma pasek statusu
 ostylowany w trzech motywach. Gdy logu nie da się utworzyć, aplikacja startuje mimo
 tego i mówi o tym wprost.
 
@@ -38,7 +38,7 @@ tego i mówi o tym wprost.
 | Biblioteka | SLF4J + Logback | Weryfikacja przez `ctx7` pokazała, że `logback-classic` ma prawdziwy `module-info.java` — ryzyko dla jlink/F-04 okazało się zerowe, a to był jedyny argument za `java.util.logging`. Przy logowaniu zdarzeń (nie tylko błędów) liczy się zwięzłość zapisu w wielu miejscach. |
 | Lokalizacja | `log/` w katalogu aplikacji, na sztywno | Docelowo obok bazy danych, ale to kontrakt z F-03, a roadmapa deklaruje F-02 i F-03 jako równoległe. Bez parametryzacji — decyzja usera; upraszcza to Fazę 1 do tego stopnia, że klasa wyliczająca ścieżkę przestaje być potrzebna. |
 | Rotacja | rozmiarowa, 3 pliki × 1 MB | Twardy sufit ~3 MB nie zje nośnika (NFR footprint), a dopisywanie między uruchomieniami zachowuje historię sprzed poprzednich sesji. |
-| Zakres zdarzeń | nagłówek diagnostyczny (z nazwą komputera), start/stop, wszystkie błędy | Przełączanie widoków i akcje okna świadomie **poza** zakresem — roadmapa nazywa „rozrost w pełną obserwowalność" jako ryzyko F-02, a nawigację lepiej pokrywa `ShellTest`. |
+| Zakres zdarzeń | nagłówek diagnostyczny (z nazwą komputera), start/stop, wszystkie błędy | Przełączanie widoków i akcje okna świadomie **poza** zakresem — roadmapa nazywa „rozrost w pełną obserwowalność" jako ryzyko F-02, a nawigację lepiej pokrywa `MainWindowTest` (dawniej: `ShellTest`). |
 | Widoczność błędu | dialog ze zwijanym stacktrace'em | Nie do przeoczenia, a stacktrace do skopiowania bez szukania pliku logu. |
 | Tłumienie | raz na typ wyjątku w sesji | Bez tego błąd w pętli zdarzeń blokuje aplikację skuteczniej niż sam błąd. Log pozostaje bez limitu — tłumienie dotyczy wyłącznie prezentacji. |
 | Awaria logowania | start + dialog + komunikat na belce | Cisza byłaby nieodróżnialna od działającego logowania, więc szukanie pliku, który nigdy nie powstał, marnowałoby czas na złej hipotezie. |

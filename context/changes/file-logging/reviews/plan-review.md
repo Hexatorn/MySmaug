@@ -22,10 +22,10 @@
 ## Grounding
 
 10/10 ścieżek ✓ (`pom.xml`, `module-info.java`, `Launcher.java`, `MySmaugApplication.java`,
-`MainController.java`, `main-view.fxml`, `styles.css`, `ResourcesTest.java`, `ShellTest.java`,
+`MainController.java`, `main-view.fxml`, `styles.css`, `ResourcesTest.java`, `MainWindowTest.java` (dawniej: `ShellTest.java`),
 `.gitignore`; `src/test/resources/` jeszcze nie istnieje — plan go zakłada).
 14/14 symboli ✓ z dokładnością do numerów linii (`loadView` 213-222, `onActionZamknij` 103-105,
-`ResourcesTest` 64 / 148-158, `.theme-fioletowy .title-bar` 226-234, `createShellScene` 26-37,
+`ResourcesTest` 64 / 148-158, `.theme-fioletowy .title-bar` 226-234, `createMainWindowScene` (dawniej: `createShellScene`) 26-37,
 komentarz o Hamcreście `pom.xml:98-105`, jlink `pom.xml:137-156`, cytat Outcome F-02 z roadmapy).
 brief↔plan ✓ (fazy, decyzje i zakres zgodne).
 Kontrakt `## Progress` ✓ — jedna sekcja na końcu, 7 podsekcji lustrzanych do faz, 62 wiersze
@@ -100,9 +100,9 @@ w Surefire (F4, F5).
   albo singleton — czyli dokładnie ten rodzaj decyzji, który `lessons.md:12-17` każe zapisywać
   w planie.
 - **Fix A ⭐ Recommended**: dodać w Fazie 5 punkt „szew statusu" — rejestracja odbiornika komunikatów
-  w `createShellScene`, lustrzana do wstrzyknięcia `ThemeManager` (`MySmaugApplication.java:35`),
+  w `createMainWindowScene` (dawniej: `createShellScene`), lustrzana do wstrzyknięcia `ThemeManager` (`MySmaugApplication.java:35`),
   plus kryterium dowodzące drogi handler → belka
-  - Strength: wzorzec już w projekcie istnieje i jest sprawdzony testem (`ShellTest` idzie tą samą
+  - Strength: wzorzec już w projekcie istnieje i jest sprawdzony testem (`MainWindowTest` (dawniej: `ShellTest`) idzie tą samą
     ścieżką); szew obsłuży też Fazę 7 i konsumenta z S-01.
   - Tradeoff: Faza 5 rośnie o jeden punkt i jedno kryterium.
   - Confidence: HIGH — miejsce wstrzyknięcia i jego test są w kodzie.
@@ -246,7 +246,7 @@ w Surefire (F4, F5).
   czy `showAndWait()`, ani jak test obserwuje obecność i **nieobecność** okna, ani kto je zamyka
   między przypadkami. Scenariusz porażki: `showAndWait()` na wątku FX wchodzi w zagnieżdżoną pętlę
   zdarzeń i nie kończy zadania, które je wywołało. Bariera `WaitForAsyncUtils.waitForFxEvents()` —
-  którą plan sam zapisał jako obowiązkową, wzorem `ShellTest.java:118` — czeka wtedy na opróżnienie
+  którą plan sam zapisał jako obowiązkową, wzorem `MainWindowTest.java:118` (dawniej: `ShellTest.java`) — czeka wtedy na opróżnienie
   kolejki, więc test wisi do timeoutu. Przypadek (b) „drugi dialog się nie pokazuje" dodatkowo
   wymaga zdefiniowanego punktu obserwacji: pierwszy dialog nadal stoi otwarty, więc samo „jest
   okno" nie odróżnia jednego od dwóch.
@@ -258,7 +258,7 @@ w Surefire (F4, F5).
     techniczna.
   - Confidence: MEDIUM — wzorzec TestFX jest standardowy, ale na JFX 25 + TestFX 4.0.18 (biblioteka
     utrzymaniowa, wsparcie deklarowane do JFX 21) nie sprawdzono tego empirycznie.
-  - Blind spot: `WaitForAsyncUtils.printException = false` jest ustawiane w `@BeforeAll` `ShellTest` —
+  - Blind spot: `WaitForAsyncUtils.printException = false` jest ustawiane w `@BeforeAll` `MainWindowTest` (dawniej: `ShellTest`) —
     nowe klasy UI muszą to powtórzyć albo wyciągnąć do wspólnego miejsca.
 - **Fix B**: wstawić szew prezentera (odbiornik wyjątku), dowodzić tłumienia zwykłym JUnit-em,
   a samo okno zostawić przeglądowi wizualnemu

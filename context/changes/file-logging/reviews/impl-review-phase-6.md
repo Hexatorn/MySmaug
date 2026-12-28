@@ -43,18 +43,18 @@
   - Blind spot: Brak istotnego.
 - **Decision**: PARKED — zaparkowane jako forward-note w `plan.md` § Forward notes (2026-08-08). Zweryfikowano `grep`-em, że `src/main` nie ma dziś żadnego wątku w tle (brak `new Thread`/`ExecutorService`/`CompletableFuture`), więc wymóg (e) jest zabezpieczeniem na przyszłość, nie odpowiedzią na istniejący scenariusz. Test współbieżności do dopisania, gdy aplikacja realnie zacznie spawnować wątki robocze (kandydat: F-03).
 
-### F2 — Statyczny singleton `HANDLER_WYJATKOW` nadpisuje odbiorniki przy każdym `createShellScene()` — pułapka izolacji testów, istotna przed Fazą 7
+### F2 — Statyczny singleton `HANDLER_WYJATKOW` nadpisuje odbiorniki przy każdym `createMainWindowScene()` (dawniej: `createShellScene()`) — pułapka izolacji testów, istotna przed Fazą 7
 
 - **Severity**: ⚠️ WARNING
 - **Impact**: 🔎 MEDIUM — real tradeoff; pause to reason through it
 - **Dimension**: Architecture
 - **Location**: `src/main/java/hexatorn/mysmaug/app/MySmaugApplication.java:64-67`
 
-- **Detail**: `HANDLER_WYJATKOW` (linia 43) to jeden, dzielony `static` instancja `ExceptionHandler`. Każde wywołanie `createShellScene()` nadpisuje jego pola `odbiornikKomunikatow` i `odbiornikBledu`, więc tylko najświeżej zbudowana scena dostaje komunikaty/dialogi. W produkcji `start()` woła to raz — nieszkodliwe. W `ShellTest` (TestFX `@Start`) `createShellScene()` woła się raz per `@Test`, więc każdy test po cichu przepina dzielony handler na swoją scenę; dzisiejsze testy Fazy 6 tego nie ujawniają, bo wołają `ErrorDialog.zbuduj` wprost, z pominięciem `HANDLER_WYJATKOW`.
+- **Detail**: `HANDLER_WYJATKOW` (linia 43) to jeden, dzielony `static` instancja `ExceptionHandler`. Każde wywołanie `createMainWindowScene()` (dawniej: `createShellScene()`) nadpisuje jego pola `odbiornikKomunikatow` i `odbiornikBledu`, więc tylko najświeżej zbudowana scena dostaje komunikaty/dialogi. W produkcji `start()` woła to raz — nieszkodliwe. W `MainWindowTest` (dawniej: `ShellTest`; TestFX `@Start`) `createMainWindowScene()` woła się raz per `@Test`, więc każdy test po cichu przepina dzielony handler na swoją scenę; dzisiejsze testy Fazy 6 tego nie ujawniają, bo wołają `ErrorDialog.zbuduj` wprost, z pominięciem `HANDLER_WYJATKOW`.
 
   To realne ryzyko dla **Fazy 7**: jej kontrakt (aneks 2026-08-02) mówi wprost, że bufor komunikatów sprzed rejestracji ma iść przez ten sam `ExceptionHandler`/kanał co Faza 5-6 — czyli przyszłe testy `StanLogowaniaTest` najpewniej zaczną wołać realną ścieżkę przez `HANDLER_WYJATKOW`. Bez izolacji stan `pokazaneKlasy` (tłumienie) i zarejestrowany odbiornik mogą przeciekać między testami — test mógłby dostać stłumiony dialog, bo poprzedni test tej samej klasy wyjątku już go „skonsumował", albo dialog trafiłby na scenę z poprzedniego testu.
 
-- **Fix**: Przed startem Fazy 7, gdy testy zaczną wołać `HANDLER_WYJATKOW` (nie tylko `ErrorDialog.zbuduj`), dodać pakietowo-prywatny hak resetu stanu (`pokazaneKlasy.clear()` + odbiorniki na `null`) wołany w `@BeforeEach`/`@AfterEach` `ShellTest`/`StanLogowaniaTest`, albo świadomie odnotować w planie Fazy 7, że dzielony stan jest zamierzony i testy mają go uwzględniać w asercjach.
+- **Fix**: Przed startem Fazy 7, gdy testy zaczną wołać `HANDLER_WYJATKOW` (nie tylko `ErrorDialog.zbuduj`), dodać pakietowo-prywatny hak resetu stanu (`pokazaneKlasy.clear()` + odbiorniki na `null`) wołany w `@BeforeEach`/`@AfterEach` `MainWindowTest` (dawniej: `ShellTest`)/`StanLogowaniaTest`, albo świadomie odnotować w planie Fazy 7, że dzielony stan jest zamierzony i testy mają go uwzględniać w asercjach.
 - **Decision**: FIXED (w planie) — dopisane do `plan.md` jako nowy punkt „0. Izolacja testowa handlera (krok wstępny, przed punktem 1)" Fazy 7, wykonywany przed punktem 1 tej fazy. Realizacja kodu nastąpi przy implementacji Fazy 7, nie w tej turze.
 
 ### F3 — Aneks Fazy 6 (Refinement B) opisuje selektor CSS, który przy realnym mechanizmie nigdy by nie zadziałał; kod jest poprawny, tekst planu — nie
