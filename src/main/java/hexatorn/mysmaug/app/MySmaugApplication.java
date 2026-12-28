@@ -74,10 +74,6 @@ public class MySmaugApplication extends Application {
          * konfigurację z logback.xml.
          */
         LoggingState.Result wynikSprawdzenia = LoggingState.testZapisywalnosc(KATALOG_LOGOW, PLIK_LOGU);
-        // TODO: LogRotation może rzucić DateTimeParseException (to nie IOException, więc nie zostanie
-        //  połknięty) dla nazwy pasującej do regexa archiwum, ale z niepoprawną datą (np.
-        //  mysmaug-99999999_999999.log), co przerwałoby init(). Najpierw stały test w LoggingTest,
-        //  który rozstrzygnie, czy formatter takiej nazwy nie przyjmie, potem zaostrzyć regex.
         LogRotation.obrocJesliZaDuzy(PLIK_LOGU, PROG_ROTACJI_MB, LIMIT_ARCHIWALNYCH);
         log = LoggerFactory.getLogger(MySmaugApplication.class);
         Diagnostics.zalogujNaglowekStartowy(log);

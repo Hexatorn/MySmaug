@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -96,20 +97,33 @@ public final class LogRotation {
         String rozszerzenie = Pattern.quote(rozszerzenieNazwy(plikLogu));
         // Grupa przechwytująca na znacznik czasu — pozwala go potem wyciągnąć do sortowania
         // w przytnijArchiwa, zamiast polegać na czasie modyfikacji pliku (patrz Javadoc tamtej metody).
-        return Pattern.compile(rdzen + "-(\\d{8}_\\d{6})" + rozszerzenie);
+        // Zakresy pól: rok inny niż 0000, miesiąc 01-12, dzień 01-31, godzina 00-23, minuta i sekunda
+        // 00-59. Grupy wewnętrzne są nieprzechwytujące (?:...), więc cały znacznik to nadal grupa 1.
+        String data = "(?!0000)\\d{4}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])";
+        String godzina = "(?:[01]\\d|2[0-3])[0-5]\\d[0-5]\\d";
+        return Pattern.compile(rdzen + "-(" + data + "_" + godzina + ")" + rozszerzenie);
     }
 
     /**
      * Dopasowuje plik do wzorca własnych archiwów **raz** — jednocześnie filtruje (obcy plik ->
      * {@code null}) i wyciąga znacznik czasu z grupy 1, zamiast dopasowywać dwukrotnie (osobno w
      * filtrze, osobno przy sortowaniu).
+     *
+     * <p>Nazwy z polem poza zakresem (np. miesiąc 99) odrzuca już wzorzec. Przechwycenie
+     * {@link DateTimeParseException} zostaje jako drugie zabezpieczenie: gdyby wzorzec i format
+     * znacznika się rozjechały, taki plik też zostanie uznany za obcy ({@code null}), zamiast
+     * przerwać start aplikacji wyjątkiem.
      */
     private static Archiwum dopasujArchiwum(Path plik, Pattern wzorzecArchiwum) {
         Matcher dopasowanie = wzorzecArchiwum.matcher(plik.getFileName().toString());
         if (!dopasowanie.matches()) {
             return null;
         }
-        return new Archiwum(plik, LocalDateTime.parse(dopasowanie.group(1), WZORZEC_ZNACZNIKA));
+        try {
+            return new Archiwum(plik, LocalDateTime.parse(dopasowanie.group(1), WZORZEC_ZNACZNIKA));
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static String rdzenNazwy(Path plikLogu) {

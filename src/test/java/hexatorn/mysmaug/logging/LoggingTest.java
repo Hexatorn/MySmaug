@@ -339,6 +339,33 @@ class LoggingTest {
                 .contains(mlodeNazwa);
     }
 
+    @Test
+    void nazwaZNiemozliwaDataNiePrzerywaRotacjiIZostajeNietknieta() throws IOException {
+        // Ma układ nazwy archiwum (8 cyfr, podkreślenie, 6 cyfr), ale nie jest datą —
+        // rotacja nigdy takiej nazwy nie utworzy, więc to plik obcy.
+        Path zlaData = katalogRotacjiTestu.resolve("mysmaug-99999999_999999.log");
+        Files.writeString(zlaData, "plik z niemozliwa data w nazwie");
+        Path starsze = utworzArchiwum("mysmaug-20260101_000000.log", Instant.parse("2026-01-01T00:00:00Z"));
+        Path nowsze = utworzArchiwum("mysmaug-20260201_000000.log", Instant.parse("2026-02-01T00:00:00Z"));
+        Files.copy(fixture1MB, plikLoguRotacji);
+
+        assertThatCode(() -> LogRotation.obrocJesliZaDuzy(plikLoguRotacji, PROG_MB, LIMIT_ARCHIWALNYCH))
+                .as("Plik %s z niemożliwą datą w nazwie przerwał rotację wyjątkiem — w aplikacji"
+                        + " oznacza to, że init() pada i aplikacja nie startuje", zlaData)
+                .doesNotThrowAnyException();
+
+        assertThat(zlaData)
+                .as("Plik z niemożliwą datą nie jest własnym archiwum rotacji — nie wolno go usunąć")
+                .isRegularFile();
+        assertThat(starsze)
+                .as("Najstarsze prawdziwe archiwum powinno zostać przycięte do limitu %d", LIMIT_ARCHIWALNYCH)
+                .doesNotExist();
+        assertThat(nowsze)
+                .as("Plik z niemożliwą datą nie może zajmować miejsca w limicie %d — %s powinno przetrwać",
+                        LIMIT_ARCHIWALNYCH, nowsze)
+                .isRegularFile();
+    }
+
     /**
      * Windows nie pozwala przenieść pliku otwartego do zapisu, a porażka rotacji jest połykana,
      * więc zbyt wczesne uruchomienie Logbacka nie daje żadnego objawu poza rosnącym plikiem.
