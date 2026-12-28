@@ -11,10 +11,12 @@
     <appender name="PLIK" class="ch.qos.logback.core.FileAppender">
         <!-- Ścieżka WZGLĘDNA — rozwiązuje się względem katalogu roboczego procesu. Przy
              `mvn javafx:run` to korzeń projektu. Dla app-image z jpackage katalog roboczy
-             nie jest zagwarantowany; weryfikacja należy do F-04 (forward-nota w planie). -->
+             nie jest zagwarantowany.
+             TODO: weryfikacja należy do F-04 (forward-nota w planie). Po jej wykonaniu usunąć
+             to zastrzeżenie razem z odwołaniem do F-04. -->
         <file>log/mysmaug.log</file>
         <!-- Dopisywanie między uruchomieniami: historia sprzed poprzednich sesji zostaje,
-             a granice sesji (Faza 2) są jedyną nawigacją po takim pliku. -->
+             a granice sesji są jedyną nawigacją po takim pliku. -->
         <append>true</append>
         <encoder>
             <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>

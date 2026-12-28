@@ -14,7 +14,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Dowód, że nagłówek diagnostyczny (Faza 2) niesie każde zamówione pole i że start sesji
+ * Dowód, że nagłówek diagnostyczny niesie każde zamówione pole i że start sesji
  * jest w logu widoczny jako osobny wpis, nie tylko domyślnie z obecności nagłówka. Bez
  * uruchamiania toolkitu JavaFX — {@code Diagnostics} czyta wyłącznie właściwości systemowe
  * i deskryptor modułu javafx.graphics, bez {@code Platform.startup}/{@code Application.launch}.

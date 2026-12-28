@@ -54,7 +54,7 @@
             </Button>
         </VBox>
     </left>
-    <!-- Pasek statusu (Faza 5): domyślnie pusty, wypełniany przez MainController.pokazStatus/pokazBlad. -->
+    <!-- Pasek statusu: domyślnie pusty, wypełniany przez MainController.pokazStatus/pokazBlad. -->
     <bottom>
         <HBox styleClass="status-bar">
             <Label fx:id="lblStatus"/>

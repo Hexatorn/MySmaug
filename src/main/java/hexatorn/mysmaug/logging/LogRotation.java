@@ -13,25 +13,30 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Sonda rotacji wołana wyłącznie przy starcie aplikacji, zanim padnie pierwszy
- * {@code LoggerFactory.getLogger(...)} w całej JVM (patrz aneks Fazy 3 w planie — Logback otwiera
- * plik logu w tym samym momencie, w którym pada to pierwsze wywołanie). Dzięki temu odsunięcie
- * zbyt dużego pliku nie koliduje z otwartym uchwytem zapisu — problem, który uczynił
- * {@code FixedWindowRollingPolicy} deprecated, tu nie występuje: nie ma podmiany w trakcie sesji.
+ * Rotacja pliku logu wołana wyłącznie przy starcie aplikacji, zanim padnie pierwszy
+ * {@code LoggerFactory.getLogger(...)} w całej JVM: Logback otwiera plik logu w tym samym
+ * momencie, w którym pada to pierwsze wywołanie. Dzięki temu zmiana nazwy zbyt dużego pliku
+ * (archiwizacja) nie koliduje z otwartym uchwytem zapisu. Rotacja podmieniająca plik w trakcie sesji (jak
+ * {@code RollingFileAppender}) musiałaby przenosić plik otwarty do zapisu, tu nic nie jest
+ * podmieniane w trakcie sesji.
  */
 public final class LogRotation {
 
     private static final long BAJTOW_NA_MB = 1_048_576L;
     private static final DateTimeFormatter WZORZEC_ZNACZNIKA = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
+    private record Archiwum(Path plik, LocalDateTime znacznik) {
+    }
+
     private LogRotation() {
     }
 
     /**
      * Gdy {@code plikLogu} przekracza {@code progMB}, przenosi go pod nazwę z dopisanym
-     * znacznikiem czasu i przycina katalog do {@code limitArchiwalnych} najnowszych archiwów.
-     * Porażka (np. brak uprawnień) jest połykana — ta sama zasada co {@code sondujKatalogLogow}
-     * w {@code MySmaugApplication}: rotacja nie może przerwać startu aplikacji.
+     * znacznikiem czasu i usuwa najstarsze archiwa, zostawiając {@code limitArchiwalnych} najnowszych.
+     * Nie propaguje {@code IOException}: porażka (np. brak uprawnień) jest połykana, bo rotacja
+     * nie może przerwać startu aplikacji (ta sama zasada co przy
+     * {@code LoggingState.testZapisywalnosc}).
      */
     public static void obrocJesliZaDuzy(Path plikLogu, double progMB, int limitArchiwalnych) {
         try {
@@ -48,37 +53,6 @@ public final class LogRotation {
         } catch (IOException e) {
             // Świadomie połknięte — patrz Javadoc metody.
         }
-    }
-
-    private static String nazwaArchiwum(Path plikLogu) {
-        String rdzen = rdzenNazwy(plikLogu);
-        String rozszerzenie = rozszerzenieNazwy(plikLogu);
-        return rdzen + "-" + LocalDateTime.now().format(WZORZEC_ZNACZNIKA) + rozszerzenie;
-    }
-
-    /**
-     * Rozpoznaje WŁASNE archiwa tej rotacji po nazwie — nie każdy plik w katalogu poza aktywnym.
-     * Bez tego przycinanie potraktowałoby dowolny obcy plik w katalogu logów (np. zostawioną tam
-     * notatkę) jako kandydata do usunięcia, tylko dlatego że nie jest aktywnym plikiem logu.
-     */
-    private static Pattern wzorzecNazwyArchiwum(Path plikLogu) {
-        String rdzen = Pattern.quote(rdzenNazwy(plikLogu));
-        String rozszerzenie = Pattern.quote(rozszerzenieNazwy(plikLogu));
-        // Grupa przechwytująca na znacznik czasu — pozwala go potem wyciągnąć do sortowania
-        // w przytnijArchiwa, zamiast polegać na czasie modyfikacji pliku (patrz Javadoc tamtej metody).
-        return Pattern.compile(rdzen + "-(\\d{8}_\\d{6})" + rozszerzenie);
-    }
-
-    private static String rdzenNazwy(Path plikLogu) {
-        String nazwaPliku = plikLogu.getFileName().toString();
-        int kropka = nazwaPliku.lastIndexOf('.');
-        return kropka >= 0 ? nazwaPliku.substring(0, kropka) : nazwaPliku;
-    }
-
-    private static String rozszerzenieNazwy(Path plikLogu) {
-        String nazwaPliku = plikLogu.getFileName().toString();
-        int kropka = nazwaPliku.lastIndexOf('.');
-        return kropka >= 0 ? nazwaPliku.substring(kropka) : "";
     }
 
     /**
@@ -106,6 +80,25 @@ public final class LogRotation {
         }
     }
 
+    private static String nazwaArchiwum(Path plikLogu) {
+        String rdzen = rdzenNazwy(plikLogu);
+        String rozszerzenie = rozszerzenieNazwy(plikLogu);
+        return rdzen + "-" + LocalDateTime.now().format(WZORZEC_ZNACZNIKA) + rozszerzenie;
+    }
+
+    /**
+     * Rozpoznaje WŁASNE archiwa tej rotacji po nazwie — nie każdy plik w katalogu poza aktywnym.
+     * Bez tego przycinanie potraktowałoby dowolny obcy plik w katalogu logów (np. zostawioną tam
+     * notatkę) jako kandydata do usunięcia, tylko dlatego że nie jest aktywnym plikiem logu.
+     */
+    private static Pattern wzorzecNazwyArchiwum(Path plikLogu) {
+        String rdzen = Pattern.quote(rdzenNazwy(plikLogu));
+        String rozszerzenie = Pattern.quote(rozszerzenieNazwy(plikLogu));
+        // Grupa przechwytująca na znacznik czasu — pozwala go potem wyciągnąć do sortowania
+        // w przytnijArchiwa, zamiast polegać na czasie modyfikacji pliku (patrz Javadoc tamtej metody).
+        return Pattern.compile(rdzen + "-(\\d{8}_\\d{6})" + rozszerzenie);
+    }
+
     /**
      * Dopasowuje plik do wzorca własnych archiwów **raz** — jednocześnie filtruje (obcy plik ->
      * {@code null}) i wyciąga znacznik czasu z grupy 1, zamiast dopasowywać dwukrotnie (osobno w
@@ -119,6 +112,15 @@ public final class LogRotation {
         return new Archiwum(plik, LocalDateTime.parse(dopasowanie.group(1), WZORZEC_ZNACZNIKA));
     }
 
-    private record Archiwum(Path plik, LocalDateTime znacznik) {
+    private static String rdzenNazwy(Path plikLogu) {
+        String nazwaPliku = plikLogu.getFileName().toString();
+        int kropka = nazwaPliku.lastIndexOf('.');
+        return kropka >= 0 ? nazwaPliku.substring(0, kropka) : nazwaPliku;
+    }
+
+    private static String rozszerzenieNazwy(Path plikLogu) {
+        String nazwaPliku = plikLogu.getFileName().toString();
+        int kropka = nazwaPliku.lastIndexOf('.');
+        return kropka >= 0 ? nazwaPliku.substring(kropka) : "";
     }
 }

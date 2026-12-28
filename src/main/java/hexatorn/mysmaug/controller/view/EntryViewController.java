@@ -1,8 +1,11 @@
 package hexatorn.mysmaug.controller.view;
 
 /**
- * Pusty kontroler widoku „Wprowadzanie" (F-05, Faza 1). Istnieje, by ustalić
- * wzorzec FXML+controller, którym pójdzie realny widok S-01. Bez logiki.
+ * Pusty kontroler widoku „Wprowadzanie". Istnieje, by ustalić
+ * wzorzec FXML+controller, którym pójdzie realny widok wprowadzania transakcji. Bez logiki.
+ *
+ * <p>TODO: realny widok to S-01 (first-transaction-persist). Po jego realizacji usunąć
+ * to odwołanie.
  */
 public class EntryViewController {
 }

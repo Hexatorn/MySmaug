@@ -8,7 +8,7 @@ import java.net.UnknownHostException;
 import java.nio.file.Path;
 
 /**
- * Nagłówek diagnostyczny i granice sesji (Faza 2) — komplet informacji o środowisku,
+ * Nagłówek diagnostyczny i granice sesji — komplet informacji o środowisku,
  * bez których każdy zgłoszony log wymaga rundy dopytywania „na czym to chodziło".
  * Bez własnego loggera — obie metody piszą loggerem przekazanym przez wołającego, żeby
  * w pliku logu widniała nazwa klasy, która naprawdę inicjuje zapis (np. {@code MySmaugApplication}),
@@ -17,7 +17,12 @@ import java.nio.file.Path;
  */
 public final class Diagnostics {
 
-    /** Stała w kodzie — odczyt Implementation-Version z manifestu JAR-a należy do F-04. */
+    /**
+     * Stała w kodzie.
+     *
+     * <p>TODO: odczyt Implementation-Version z manifestu JAR-a należy do F-04
+     * (portable-app-packaging). Po jego realizacji usunąć to odwołanie.
+     */
     public static final String WERSJA_APLIKACJI = "1.0-SNAPSHOT";
 
     /** Ścieżka z logback.xml — nagłówek wskazuje ją bezwzględnie, żeby zapis był samosprawdzalny. */
@@ -82,7 +87,7 @@ public final class Diagnostics {
      * {@code System.getProperty("javafx.runtime.version")} jest {@code null} dopóki toolkit
      * JavaFX nie wystartuje — nagłówek loguje się wcześniej, w {@code init()}. Deskryptor
      * modułu {@code javafx.graphics} niesie tę samą wersję bez potrzeby startu toolkitu
-     * (zweryfikowane empirycznie — patrz notatka implementacyjna Fazy 2).
+     * (zweryfikowane empirycznie).
      */
     private static String wersjaJavaFx() {
         return Application.class.getModule().getDescriptor()

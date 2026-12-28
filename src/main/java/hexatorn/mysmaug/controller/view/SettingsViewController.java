@@ -1,8 +1,11 @@
 package hexatorn.mysmaug.controller.view;
 
 /**
- * Pusty kontroler widoku „Ustawienia" (F-05, Faza 1). Istnieje, by ustalić
- * wzorzec FXML+controller, którym pójdzie realny widok S-12. Bez logiki.
+ * Pusty kontroler widoku „Ustawienia". Istnieje, by ustalić
+ * wzorzec FXML+controller, którym pójdzie realny widok ustawień. Bez logiki.
+ *
+ * <p>TODO: realny widok to S-12 (data-location-settings). Po jego realizacji usunąć
+ * to odwołanie.
  */
 public class SettingsViewController {
 }
