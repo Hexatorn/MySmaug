@@ -8,10 +8,12 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +77,26 @@ class MainWindowTest {
     @AfterEach
     void zresetujHandlerWyjatkow() {
         MySmaugApplication.handlerWyjatkow().zresetujDlaTestu();
+    }
+
+    /**
+     * Strażnik izolacji testów UI: żaden test nie może zostawić otwartego okna dialogowego, bo
+     * przykryłoby ono okno następnego testu i przejęło kliknięcia robota. Strażnik najpierw zamyka
+     * znalezione dialogi, a dopiero potem zgłasza porażkę, żeby jeden wyciek nie psuł kolejnych
+     * testów.
+     */
+    @AfterEach
+    void zadenDialogNieZostajeOtwarty(FxRobot robot) {
+        WaitForAsyncUtils.waitForFxEvents();
+        List<String> pozostawione = new ArrayList<>();
+        robot.interact(() -> otwarteDialogi().forEach(okno -> {
+            pozostawione.add(((DialogPane) okno.getScene().getRoot()).getHeaderText());
+            okno.hide();
+        }));
+
+        assertThat(pozostawione)
+                .as("Test zostawił otwarty dialog (na liście nagłówki) — powinien go sprawdzić i zamknąć")
+                .isEmpty();
     }
 
     @Start
@@ -220,6 +242,18 @@ class MainWindowTest {
         assertThat(status.getStyleClass())
                 .as("Awaria logowania na belce powinna dostać tę samą klasę CSS co inne błędy")
                 .contains(KLASA_BLEDU);
+
+        // Ta sama rejestracja odbiorników otwiera też dialog — sprawdzamy go i zamykamy, żeby nie
+        // został na ekranie dla następnego testu.
+        List<String> naglowkiDialogow = new ArrayList<>();
+        robot.interact(() -> otwarteDialogi().forEach(okno -> {
+            naglowkiDialogow.add(((DialogPane) okno.getScene().getRoot()).getHeaderText());
+            okno.hide();
+        }));
+        assertThat(naglowkiDialogow)
+                .as("Awaria logowania zbuforowana przed zmontowaniem głównego okna nie otworzyła dokładnie"
+                        + " jednego dialogu ze swoim komunikatem w nagłówku")
+                .containsExactly(komunikat);
     }
 
     @Test
@@ -363,6 +397,17 @@ class MainWindowTest {
         assertThat(dialog.getDialogPane().getStylesheets())
                 .as("Dialog błędu nie ma podpiętego arkusza stylów aplikacji — nadpisania motywu nie zadziałają")
                 .contains(arkuszStylow);
+    }
+
+    /**
+     * Widoczne okna, których korzeniem sceny jest {@link DialogPane}, czyli otwarte dialogi.
+     * Zwraca kopię listy, więc zamykanie okien w trakcie przechodzenia po niej jest bezpieczne.
+     * Wołać z wątku JavaFX.
+     */
+    private static List<Window> otwarteDialogi() {
+        return Window.getWindows().stream()
+                .filter(okno -> okno.getScene().getRoot() instanceof DialogPane)
+                .toList();
     }
 
     private static BorderPane root(FxRobot robot) {
