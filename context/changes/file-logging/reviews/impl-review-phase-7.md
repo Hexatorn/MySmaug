@@ -79,7 +79,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Location**: src/test/units/hexatorn/mysmaug/app/MySmaugApplicationTest.java:44-66
 - **Detail**: `init()` działa na realnym `log/` (może zrotować log dewelopera i usunąć stare archiwa). Asercje szukają stałych napisów w pliku dopisywanym między przebiegami. Domyślny handler JVM nie jest przywracany.
 - **Fix**: Umożliwić podmianę katalogu logów w teście; asercje tylko na treści dopisanej w trakcie testu; przywracać domyślny handler.
-- **Decision**: PENDING
+- **Decision**: FIXED — inaczej niż w propozycji: zamiast podmienialnego katalogu test `SessionBoundaryIntegrationTest` uruchamia aplikację w osobnym procesie z katalogiem tymczasowym jako roboczym, bez zmian w kodzie produkcyjnym. Zastąpił `MySmaugApplicationTest`. Przy usuniętym logowaniu końca sesji stary test był zielony, nowy czerwony.
 
 ### F6 — Test zapisywalności: fałszywy alarm i niewykryty pełny dysk
 

@@ -250,8 +250,12 @@ obejmują. Przykład referencyjny:
   `@Tag("integration")`.
 - Asercje, komunikaty i bramka gotowości jak w §6.1.
 - **Osobny proces Javy** tylko wtedy, gdy zachowanie zależy od świeżej JVM (np. kolejność
-  ładowania klas przy starcie aplikacji). Proces startuje z module-path, z katalogiem tymczasowym
-  jako roboczym i z jawnie wskazanym produkcyjnym `logback.xml`.
+  ładowania klas przy starcie aplikacji) albo gdy kod używa stałych ścieżek względnych, których
+  test nie może podmienić (np. `log/`). Proces uruchamia
+  `ProcessTestSupportTools.uruchomWOsobnymProcesie`: z module-path, z katalogiem tymczasowym jako
+  roboczym i z jawnie wskazanym produkcyjnym `logback.xml`.
+- Test szukający stałego napisu czyta plik powstały w tym przebiegu. W pliku dopisywanym między
+  przebiegami stary wpis dałby zielony wynik mimo braku zapisu.
 - Test zależny od zachowania systemu plików Windows ma to zapisane przy sobie.
 
 Dla agregacji i trwałości SQLite przepis jest jeszcze do uzupełnienia — see §3 Phase 3
