@@ -3,6 +3,7 @@ package hexatorn.mysmaug.logging;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -160,9 +161,11 @@ public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
                 e.getMessage(),
                 e
         );
+        // Log dostał oryginał; użytkownik i tłumienie dostają prawdziwy wyjątek bez opakowania.
+        Throwable pokazywany = rozpakuj(e);
         Consumer<String> odbiornikStatusu = odbiornikKomunikatow;
         if (odbiornikStatusu != null) {
-            odbiornikStatusu.accept("Błąd: " + e.getClass().getSimpleName());
+            odbiornikStatusu.accept("Błąd: " + pokazywany.getClass().getSimpleName());
         }
         // Klasa trafia do tłumionych tylko wtedy, gdy jest komu pokazać dialog — wyjątek, którego
         // użytkownik nie zobaczył, nie może wyciszyć kolejnych tego samego typu.
@@ -170,8 +173,25 @@ public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
         // sprawdzenie i zapamiętanie muszą być atomowe, inaczej dwa wątki zgłaszające ten sam typ
         // naraz mogłyby obie przejść przez tłumienie i pokazać dialog dwukrotnie.
         Consumer<Throwable> odbiornikDialogu = odbiornikBledu;
-        if (odbiornikDialogu != null && tlumioneKlasyBledow.add(e.getClass().getName())) {
-            odbiornikDialogu.accept(e);
+        if (odbiornikDialogu != null && tlumioneKlasyBledow.add(pokazywany.getClass().getName())) {
+            odbiornikDialogu.accept(pokazywany);
         }
+    }
+
+    /**
+     * Zwraca prawdziwy wyjątek z opakowania, które {@code FXMLLoader} tworzy dla wyjątku
+     * z metody {@code onAction="#..."}: {@code RuntimeException(InvocationTargetException(przyczyna))}.
+     * Bez tego każdy błąd z przycisku ma tę samą klasę, więc pierwszy dialog tłumi wszystkie następne.
+     *
+     * <p>Rozpakowywany jest wyłącznie dokładnie ten układ. Podklasy {@code RuntimeException} i inne
+     * łańcuchy przyczyn zostają bez zmian, bo ich zewnętrzna klasa niesie informację o błędzie.
+     */
+    private static Throwable rozpakuj(Throwable wyjatek) {
+        if (wyjatek.getClass() == RuntimeException.class
+                && wyjatek.getCause() instanceof InvocationTargetException opakowanie
+                && opakowanie.getCause() != null) {
+            return opakowanie.getCause();
+        }
+        return wyjatek;
     }
 }

@@ -3,6 +3,7 @@ package hexatorn.mysmaug.logging;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -121,6 +122,31 @@ class ExceptionHandlerTest {
 
         assertThat(zgloszone)
                 .as("Wyjątek innej klasy powinien wywołać odbiornik dialogu niezależnie od tłumienia poprzedniej klasy")
+                .containsExactly(stanu, argumentu);
+    }
+
+    @Test
+    void wyjatkiZPrzyciskowFxmlSaRozpakowaneITlumioneWedlugPrawdziwejKlasy() {
+        ExceptionHandler handler = new ExceptionHandler();
+        List<String> statusy = new ArrayList<>();
+        List<Throwable> zgloszone = new ArrayList<>();
+        handler.ustawOdbiornikKomunikatow(statusy::add);
+        handler.ustawOdbiornikBledu(zgloszone::add);
+        RuntimeException stanu = new IllegalStateException("przycisk-stanu-" + System.nanoTime());
+        RuntimeException argumentu = new IllegalArgumentException("przycisk-argumentu-" + System.nanoTime());
+
+        // Taki sam układ warstw tworzy FXMLLoader dla wyjątku z metody onAction="#...".
+        handler.uncaughtException(new Thread(() -> { }, "watek-przycisk-1"),
+                new RuntimeException(new InvocationTargetException(stanu)));
+        handler.uncaughtException(new Thread(() -> { }, "watek-przycisk-2"),
+                new RuntimeException(new InvocationTargetException(argumentu)));
+
+        assertThat(statusy)
+                .as("Pasek statusu pokazuje klasę opakowania FXMLLoadera zamiast prawdziwego błędu")
+                .containsExactly("Błąd: IllegalStateException", "Błąd: IllegalArgumentException");
+        assertThat(zgloszone)
+                .as("Dialog powinien dostać prawdziwe wyjątki, po jednym na klasę — opakowanie FXMLLoadera"
+                        + " nie może tłumić różnych błędów z przycisków jako jednej klasy")
                 .containsExactly(stanu, argumentu);
     }
 
