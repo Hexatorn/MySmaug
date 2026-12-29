@@ -44,7 +44,7 @@
 - **Location**: src/test/units/hexatorn/mysmaug/logging/ExceptionHandlerTest.java:38, 59, 104
 - **Detail**: Poprawka F1 z drugiej tury objęła tylko `DiagnosticsTest` i `LoggingTest`, a aneks w `plan.md:1382-1383` mówi o testach treści logu ogólnie. Asercje na `\tat ` i nazwach klas mogą spełnić wpisy z dawnych przebiegów. Ryzyko ogranicza unikalny komunikat przyczyny. Potwierdzone z kodu, czerwieni nie inscenizowano.
 - **Fix**: Użyć `LogTestSupportTools.trescDopisanaPrzez` w trzech testach.
-- **Decision**: PENDING
+- **Decision**: FIXED — w dwóch testach, nie w trzech: `powtorkaTejSamejKlasyNieWywolujeOdbiornikaBleduAleTrafiaDoLoga` sprawdza tylko unikalne komunikaty i został bez zmian. Czerwień zainscenizowana usunięciem z wpisu nazwy klasy i wyjątku: stary `handlerZapisujeNazweWatkuKomunikatIKlaseWyjatku` był zielony, po zmianie oba testy czerwone, po przywróceniu kodu 10/10.
 
 ### F3 — Trzy nieprawdziwe zdania w doc/
 
