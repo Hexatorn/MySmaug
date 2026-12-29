@@ -113,13 +113,13 @@ class LoggingTest {
     }
 
     @Test
-    void zapisywalnyKatalogDajeSukcesSondy(@TempDir Path tmp) {
+    void zapisywalnyKatalogDajeSukcesTestuZapisywalnosci(@TempDir Path tmp) {
         Path katalogLogow = tmp.resolve("log");
 
         LoggingState.Result wynik = LoggingState.testZapisywalnosc(katalogLogow, katalogLogow.resolve("mysmaug.log"));
 
         assertThat(wynik.zapisywalny())
-                .as("Świeży, zapisywalny katalog powinien dać sukces sondy")
+                .as("Świeży, zapisywalny katalog powinien dać sukces testu zapisywalności")
                 .isTrue();
     }
 
@@ -178,7 +178,7 @@ class LoggingTest {
     }
 
     @Test
-    void katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania(@TempDir Path tmp) throws IOException {
+    void katalogLogowZastapionyPlikiemDajeAwarieZapisuBezRzucaniaWyjatku(@TempDir Path tmp) throws IOException {
         Path sciezkaKatalogu = tmp.resolve("log");
         // Zwykły plik tam, gdzie test zapisywalności oczekuje katalogu — musi próbować Files.createDirectories
         // i to musi się nie udać, bez wyjątku wylatującego na zewnątrz metody.
@@ -188,7 +188,7 @@ class LoggingTest {
         LoggingState.Result wynik = LoggingState.testZapisywalnosc(sciezkaKatalogu, plikLogu);
 
         assertThat(wynik.zapisywalny())
-                .as("Katalog logów zastąpiony plikiem powinien dać awarię sondy, nie wyjątek")
+                .as("Katalog logów zastąpiony plikiem powinien dać awarię zapisu, nie wyjątek")
                 .isFalse();
         // Katalog zastąpiony plikiem to nie awaria uprawnień (nie AccessDeniedException), więc
         // komunikat nie może stanowczo twierdzić, że brakuje praw zapisu. Ma pokazać rzeczywistą
@@ -202,7 +202,7 @@ class LoggingTest {
     }
 
     @Test
-    void istniejacyPlikLoguTylkoDoOdczytuDajeAwarieSondyMimoZeKatalogPozwalaTworzycNowePliki(@TempDir Path tmp)
+    void istniejacyPlikLoguTylkoDoOdczytuDajeAwarieZapisuMimoZeKatalogPozwalaTworzycNowePliki(@TempDir Path tmp)
             throws IOException {
         // Luka odkryta manualnie (user, weryfikacja 7.9): katalog może pozwalać tworzyć nowe pliki,
         // a mimo to KONKRETNY plik mysmaug.log ma odcięty zapis (np. zablokowany osobno). Test zapisywalności,
@@ -220,7 +220,7 @@ class LoggingTest {
             LoggingState.Result wynik = LoggingState.testZapisywalnosc(katalogLogow, plikLogu);
 
             assertThat(wynik.zapisywalny())
-                    .as("Istniejący plik logu zablokowany do zapisu (tylko-do-odczytu) powinien dać awarię sondy,"
+                    .as("Istniejący plik logu zablokowany do zapisu (tylko-do-odczytu) powinien dać awarię zapisu,"
                             + " mimo że katalog nadal pozwala tworzyć w sobie nowe pliki")
                     .isFalse();
             // Zgłoszone przez usera (weryfikacja manualna): plik tylko-do-odczytu daje jednoznaczny
@@ -272,7 +272,7 @@ class LoggingTest {
                         + " aplikacji nie może paść na tym")
                 .doesNotThrowAnyException();
         assertThat(plikLoguRotacji)
-                .as("Sonda nie powinna niczego utworzyć, gdy pliku logu jeszcze nie ma")
+                .as("Rotacja plików logu nie powinna niczego utworzyć, gdy pliku logu jeszcze nie ma")
                 .doesNotExist();
     }
 

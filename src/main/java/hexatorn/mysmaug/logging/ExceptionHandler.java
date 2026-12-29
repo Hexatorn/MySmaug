@@ -140,10 +140,8 @@ public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
     /**
      * Reset stanu do izolacji testów.
      * Publiczne mimo przeznaczenia wyłącznie testowego: {@code MainWindowTest} (pakiet
-     * {@code controller}) i {@code LoggingTest}/{@code ExceptionHandlerTest}
-     * (pakiet {@code logging}) sięgają do tej samej, dzielonej instancji z
-     * {@code MySmaugApplication} — widoczność pakietowa zamykałaby dostęp testom
-     * spoza tego pakietu.
+     * {@code controller}) sięga do dzielonej instancji z {@code MySmaugApplication} —
+     * widoczność pakietowa zamykałaby dostęp testom spoza pakietu {@code logging}.
      */
     public void zresetujDlaTestu() {
         tlumioneKlasyBledow.clear();
