@@ -381,7 +381,7 @@ o tym, która ma miejsce, decyduje **stan odbiorników w momencie zgłoszenia**,
 zgłoszenie przyszło:
 
 - **Z buforem**: odbiornik (status albo dialog) jeszcze `null`. W praktyce dotyczy to wyłącznie
-  `zglosAwarieLogowania` wołanego z `init()` (`MySmaugApplication.java:144`), jedyne realne
+  `zglosAwarieLogowania` wołanego z `init()`, jedyne realne
   miejsce wywołania w kodzie produkcyjnym, bo w tym momencie scena JavaFX jeszcze nie istnieje.
   Komunikat/wyjątek trafia do `zbuforowanyKomunikat`/`zbuforowanyBlad` i wypycha się automatycznie
   przy najbliższej rejestracji **tego samego** kanału.
@@ -397,13 +397,15 @@ sequenceDiagram
     participant App as MySmaugApplication
     participant EH as "ExceptionHandler (HANDLER_WYJATKOW)"
     participant MC as MainController
+    participant Odb as Odbiornik dialogu <br> (lambda z MySmaugApplication)
+    participant FX as Platform (watek JavaFX)
     participant ED as ErrorDialog
     participant SLF as SLF4J/Logback
 
     Note over App,EH: init(): test zapisywalności logów zawiódł, scena jeszcze nie istnieje, oba odbiorniki == null
     App->>EH: zglosAwarieLogowania(komunikat)
     activate EH
-    EH->>SLF: log.warn(komunikat)
+    EH->>SLF: log().warn(..., komunikat)
     activate SLF
     SLF-->>EH: powrot
     deactivate SLF
@@ -423,12 +425,24 @@ sequenceDiagram
     deactivate EH
     App->>EH: ustawOdbiornikBledu(wyjatek -> Platform.runLater(...))
     activate EH
-    EH->>ED: pokaz(wyjatek, PLIK_LOGU, scene) [z bufora, odroczone o jeden pulse]
-    activate ED
-    ED-->>EH: powrot
-    deactivate ED
+    EH->>Odb: przekaz blad z bufora <br> (accept(buforowany))
+    activate Odb
+    Odb->>FX: zlec pokazanie dialogu na pozniej <br> (runLater(() -> ErrorDialog.pokaz(wyjatek, PLIK_LOGU, scene)))
+    activate FX
+    FX-->>Odb: powrot
+    deactivate FX
+    Odb-->>EH: powrot
+    deactivate Odb
     EH-->>App: powrot
     deactivate EH
+
+    Note over FX,ED: po zakonczeniu start(), watek JavaFX wykonuje zlecone zadanie
+    FX->>ED: pokaz(wyjatek, PLIK_LOGU, scene)
+    activate FX
+    activate ED
+    ED-->>FX: powrot
+    deactivate ED
+    deactivate FX
 ```
 
 #### Bez bufora: zgłoszenie po rejestracji odbiorników
@@ -438,13 +452,15 @@ sequenceDiagram
     participant JVM as JVM
     participant EH as "ExceptionHandler (HANDLER_WYJATKOW)"
     participant MC as MainController
+    participant Odb as Odbiornik dialogu (lambda z MySmaugApplication)
+    participant FX as Platform (watek JavaFX)
     participant ED as ErrorDialog
     participant SLF as SLF4J/Logback
 
     Note over JVM,EH: po start(): oba odbiorniki już zarejestrowane, watek konczy sie nieobslużonym wyjatkiem
     JVM->>EH: uncaughtException(t, e)
     activate EH
-    EH->>SLF: log.error(wyjatek)
+    EH->>SLF: log().error(..., wyjatek)
     activate SLF
     SLF-->>EH: powrot
     deactivate SLF
@@ -453,12 +469,26 @@ sequenceDiagram
     MC-->>EH: powrot
     deactivate MC
     alt klasa wyjątku jeszcze nie pokazana w tej sesji
-        EH->>ED: pokaz(wyjatek, PLIK_LOGU, scene) [natychmiast, bez bufora]
-        activate ED
-        ED-->>EH: powrot
-        deactivate ED
+        EH->>Odb: przekaz wyjatek <br> (accept(e))
+        activate Odb
+        Odb->>FX: zlec pokazanie dialogu <br> (runLater(() -> ErrorDialog.pokaz(wyjatek, PLIK_LOGU, scene)))
+        activate FX
+        FX-->>Odb: powrot
+        deactivate FX
+        Odb-->>EH: powrot
+        deactivate Odb
     else klasa już pokazana wcześniej w tej sesji
         Note right of EH: tłumienie dialogu: log i tak dostał komplet powyżej, bez limitu
     end
+    EH-->>JVM: powrot
     deactivate EH
+
+    opt dialog zostal zlecony (klasa pokazana po raz pierwszy)
+        FX->>ED: pokaz(wyjatek, PLIK_LOGU, scene)
+        activate FX
+        activate ED
+        ED-->>FX: powrot
+        deactivate ED
+        deactivate FX
+    end
 ```

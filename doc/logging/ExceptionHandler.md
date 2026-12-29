@@ -24,7 +24,6 @@ Klasa nie ma jawnego konstruktora (instancję tworzy `new ExceptionHandler()` w 
 
 | Pole | Opis |
 | --- | --- |
-| `log` | `private`, `static`, `final`: stałą można odczytać tylko w kodzie tej samej klasy, ma jedną wartość wspólną dla całej klasy i nie można jej zmienić po utworzeniu.<br><br>Pole typu `Logger`, własny logger tej klasy. W odróżnieniu od [Diagnostics](Diagnostics.md) tutaj nazwa klasy w pliku logu ma wskazywać `ExceptionHandler`, bo to on rzeczywiście zapisuje każdy z tych wpisów. |
 | `odbiornikKomunikatow` | `private`, `volatile`: pole można odczytać i zmienić tylko w kodzie tej samej klasy, a zmiana zapisana przez jeden wątek jest od razu widoczna dla innych wątków.<br><br>Pole typu `Consumer<String>`. Odbiornik krótkiego komunikatu (np. pasek statusu), `null` do czasu rejestracji.<br><br>`Consumer` to interfejs JDK z jedną metodą `void accept(T)`: przyjmuje wartość i coś z nią robi, nic nie zwracając. Klasa nie zna tego „czegoś". Woła tylko `odbiornikKomunikatow.accept(komunikat)`, a to, co się wtedy wykona, podaje z zewnątrz `MySmaugApplication.createMainWindowScene()` w `ustawOdbiornikKomunikatow(...)`. Jest to referencja do metody `MainController.pokazBlad`, która wpisuje tekst na pasek statusu. Dzięki temu `ExceptionHandler` nie zależy od JavaFX. Referencja do metody (`obiekt::metoda`) i lambda (`tekst -> ...`) to zapis funkcji jako wartości. Kompilator zamienia je na obiekt implementujący `Consumer`, więc klasy z własną metodą `accept` nie ma w kodzie.<br><br>`volatile`, bo rejestracja przychodzi z innego wątku niż zgłoszenia wyjątków. Gdyby pole nie było `volatile`, wątek zgłaszający mógłby nadal widzieć `null` mimo wykonanej rejestracji i komunikat nie dotarłby na ekran. |
 | `odbiornikBledu` | `private`, `volatile`: pole można odczytać i zmienić tylko w kodzie tej samej klasy, a zmiana zapisana przez jeden wątek jest od razu widoczna dla innych wątków.<br><br>Pole typu `Consumer<Throwable>`. Odbiornik dialogu błędu, `null` do czasu rejestracji. Przyjmuje `Throwable`, więc obsługuje i prawdziwy wyjątek, i nośnik `LoggingState.Failure`.<br><br>`Consumer` to interfejs JDK z jedną metodą `void accept(T)`: przyjmuje wartość i coś z nią robi, nic nie zwracając. Klasa nie zna tego „czegoś". Woła tylko `odbiornikBledu.accept(wyjatek)`, a to, co się wtedy wykona, podaje z zewnątrz `MySmaugApplication.createMainWindowScene()` w `ustawOdbiornikBledu(...)`. Jest to lambda, która zleca wątkowi JavaFX otwarcie `ErrorDialog`. Dzięki temu `ExceptionHandler` nie zależy od JavaFX. Lambda (`wyjatek -> ...`) i referencja do metody (`obiekt::metoda`) to zapis funkcji jako wartości. Kompilator zamienia je na obiekt implementujący `Consumer`, więc klasy z własną metodą `accept` nie ma w kodzie. |
 | `zbuforowanyKomunikat` | `private`, `volatile`: pole można odczytać i zmienić tylko w kodzie tej samej klasy, a zmiana zapisana przez jeden wątek jest od razu widoczna dla innych wątków.<br><br>Pole typu `String`. Jednomiejscowy bufor kanału komunikatów: komunikat awarii logowania zgłoszony, zanim `odbiornikKomunikatow` został zarejestrowany. Nowe zgłoszenie nadpisuje poprzednie. `null` oznacza pusty bufor. |
@@ -35,10 +34,11 @@ Klasa nie ma jawnego konstruktora (instancję tworzy `new ExceptionHandler()` w 
 
 | Metoda | Opis |
 | --- | --- |
+| `log()` | `private`, `static`: metodę można wywołać tylko z kodu klasy `ExceptionHandler`, na samej klasie, bez instancji.<br>`result`: `Logger`, własny logger tej klasy. W odróżnieniu od [Diagnostics](Diagnostics.md) tutaj nazwa klasy w pliku logu ma wskazywać `ExceptionHandler`, bo to on rzeczywiście zapisuje każdy z tych wpisów.<br><br>Logger jest pobierany w metodzie, a nie trzymany w polu statycznym, i tak ma zostać. `LoggerFactory.getLogger(...)` uruchamia Logbacka, który od razu otwiera plik logu. `MySmaugApplication` tworzy instancję `ExceptionHandler` już przy swoim ładowaniu, czyli przed rotacją pliku logu w `init()`, a Windows nie pozwala przenieść otwartego pliku. |
 | `ustawOdbiornikKomunikatow(Consumer<String> odbiornik)` | `public`: metodę można wywołać z każdej klasy, na instancji `ExceptionHandler`.<br><br>Rejestruje odbiornik krótkich komunikatów: zapisuje go w polu `odbiornikKomunikatow`. Jeśli w buforze `zbuforowanyKomunikat` czeka komunikat zgłoszony przed rejestracją, czyści bufor i od razu przekazuje komunikat nowemu odbiornikowi. Metoda `void`. Wołana spoza klasy przez `MySmaugApplication.createMainWindowScene()`. Krok po kroku w sekcji `Przepływ w ustawOdbiornikKomunikatow()` poniżej. |
 | `ustawOdbiornikBledu(Consumer<Throwable> odbiornik)` | `public`: metodę można wywołać z każdej klasy, na instancji `ExceptionHandler`.<br><br>Rejestruje odbiornik dialogu błędu: zapisuje go w polu `odbiornikBledu`. Jeśli w buforze `zbuforowanyBlad` czeka błąd zgłoszony przed rejestracją, czyści bufor i od razu przekazuje błąd nowemu odbiornikowi. Metoda `void`. Wołana spoza klasy przez `MySmaugApplication.createMainWindowScene()`. Krok po kroku w sekcji `Przepływ w ustawOdbiornikBledu()` poniżej. |
 | `zglosAwarieLogowania(String komunikat)` | `public`: metodę można wywołać z każdej klasy, na instancji `ExceptionHandler`.<br><br>Zapisuje ostrzeżenie w logu, owija komunikat w `LoggingState.Failure` i dostarcza go do obu kanałów: natychmiast, jeśli odbiornik jest zarejestrowany, albo do bufora, jeśli nie. Metoda `void`. Wołana spoza klasy przez `MySmaugApplication.init()`. Krok po kroku w sekcji `Przepływ w zglosAwarieLogowania()` poniżej. |
-| `zresetujDlaTestu()` | `public`: metodę można wywołać z każdej klasy, na instancji `ExceptionHandler`.<br><br>Czyści zbiór `tlumioneKlasyBledow`, wyrejestrowuje oba odbiorniki i opróżnia oba bufory. Metoda `void`. Służy wyłącznie izolacji testów. Jest `public` mimo testowego przeznaczenia, bo testy z różnych pakietów (`controller`, `logging`) sięgają do tej samej, dzielonej instancji z `MySmaugApplication`, a dostęp pakietowy zamykałby ją testom spoza pakietu `logging`. |
+| `zresetujDlaTestu()` | `public`: metodę można wywołać z każdej klasy, na instancji `ExceptionHandler`.<br><br>Czyści zbiór `tlumioneKlasyBledow`, wyrejestrowuje oba odbiorniki i opróżnia oba bufory. Metoda `void`. Służy wyłącznie izolacji testów. Jest `public` mimo testowego przeznaczenia, bo `MainWindowTest` (pakiet `controller`) sięga do dzielonej instancji z `MySmaugApplication`, a dostęp pakietowy zamykałby ją testom spoza pakietu `logging`. |
 | `uncaughtException(Thread t, Throwable e)` | `public`: metodę można wywołać z każdej klasy, a woła ją na instancji JVM (gdy zwykły wątek bez własnego handlera zakończy się wyjątkiem) albo JavaFX (gdy wyjątek wyleci z obsługi zdarzenia na wątku FX Application Thread).<br><br>Zapisuje wyjątek w logu, wysyła krótki komunikat do odbiornika komunikatów i pokazuje dialog, ale tylko dla pierwszego wyjątku danej klasy w sesji. Metoda `void`, implementuje `Thread.UncaughtExceptionHandler` (`@Override`). Krok po kroku w sekcji `Przepływ w uncaughtException()` poniżej. |
 
 Kod układa metody od rejestracji do zgłoszeń. Diagramy poniżej idą w kolejności cyklu życia: najpierw rejestracja, potem zgłoszenie awarii logowania, na końcu nieobsłużony wyjątek.
@@ -147,14 +147,14 @@ Dla kanału komunikatów: jeśli `odbiornikKomunikatow` jest zarejestrowany, dos
 sequenceDiagram
     participant MSA as MySmaugApplication.init()
     participant EH as ExceptionHandler
-    participant Log as Logger (log)
+    participant Log as Logger (log())
     participant F as LoggingState.Failure
     participant Ost as Odbiornik komunikatow
     participant Dlg as Odbiornik dialogu bledu
 
     MSA->>EH: zglosAwarieLogowania(komunikat)
     activate EH
-    EH->>Log: zapisz ostrzezenie o niedostepnym logowaniu <br> (warn("Logowanie do pliku niedostepne: {}", komunikat))
+    EH->>Log: zapisz ostrzezenie o niedostepnym logowaniu <br> (log().warn("Logowanie do pliku niedostępne: {}", komunikat))
     activate Log
     Log-->>EH: powrot
     deactivate Log
@@ -195,7 +195,7 @@ sequenceDiagram
 
 Metodę woła JVM, gdy zwykły wątek bez własnego handlera zakończy się wyjątkiem, albo JavaFX, gdy wyjątek wyleci z obsługi zdarzenia na wątku FX Application Thread, na którym ten handler jest wpięty (ten wątek wtedy nie kończy działania). W obu przypadkach metoda dostaje wątek i wyjątek. Metoda najpierw zapisuje błąd w logu poziomu `ERROR`: nazwa wątku, nazwa klasy i komunikat wyjątku oraz sam wyjątek jako ostatni argument, więc SLF4J rozwija stacktrace i łańcuch przyczyn (`Caused by:`) bez dodatkowego kodu. Ten zapis dostaje każde wystąpienie, bez limitu.
 
-Potem metoda odczytuje odbiornik komunikatów do zmiennej lokalnej. Jeśli jest zarejestrowany, wysyła mu krótki napis „Błąd: ” z prostą nazwą klasy wyjątku. Następnie dodaje pełną nazwę klasy wyjątku do zbioru `tlumioneKlasyBledow`. Dodanie zwraca `true` tylko przy pierwszym wystąpieniu tej klasy w sesji. Wtedy metoda odczytuje odbiornik dialogu i, jeśli jest zarejestrowany, przekazuje mu wyjątek. Przy kolejnych wyjątkach tej samej klasy dialog się nie pojawia, ale log i komunikat statusu dostają je nadal.
+Potem metoda odczytuje odbiornik komunikatów do zmiennej lokalnej. Jeśli jest zarejestrowany, wysyła mu krótki napis „Błąd: ” z prostą nazwą klasy wyjątku. Następnie odczytuje odbiornik dialogu. Jeśli nie jest zarejestrowany, na tym kończy i nie zapisuje klasy wyjątku w zbiorze `tlumioneKlasyBledow`. Jeśli jest, dodaje pełną nazwę klasy wyjątku do zbioru. Dodanie zwraca `true` tylko przy pierwszym dodaniu tej klasy w sesji i tylko wtedy metoda przekazuje wyjątek odbiornikowi dialogu. Przy kolejnych wyjątkach tej samej klasy dialog się nie pojawia, ale log i komunikat statusu dostają je nadal.
 
 ### Diagram
 
@@ -203,14 +203,14 @@ Potem metoda odczytuje odbiornik komunikatów do zmiennej lokalnej. Jeśli jest 
 sequenceDiagram
     participant JVM as JVM (wątek bez własnego handlera)
     participant EH as ExceptionHandler
-    participant Log as Logger (log)
+    participant Log as Logger (log())
     participant Ost as Odbiornik komunikatow
     participant Set as tlumioneKlasyBledow
     participant Dlg as Odbiornik dialogu bledu
 
     JVM->>EH: uncaughtException(t, e)
     activate EH
-    EH->>Log: zapisz blad ze stacktrace i lancuchem przyczyn <br> (error(..., e) z wyjatkiem jako ostatnim argumentem)
+    EH->>Log: zapisz blad ze stacktrace i lancuchem przyczyn <br> (log().error(..., e) z wyjatkiem jako ostatnim argumentem)
     activate Log
     Log-->>EH: powrot
     deactivate Log
@@ -221,14 +221,14 @@ sequenceDiagram
         Ost-->>EH: powrot
         deactivate Ost
     end
-    EH->>Set: dodaj pelna nazwe klasy wyjatku do zbioru <br> (add(nazwa), atomowo: true tylko przy pierwszym dodaniu)
-    activate Set
-    Set-->>EH: true, gdy klasa nowa w sesji, false, gdy juz byla
-    deactivate Set
-    opt klasa wyjatku pojawila sie po raz pierwszy w sesji <br> (add zwrocil true)
-        Note right of EH: odczytaj odbiornikBledu do zmiennej lokalnej
-        opt odbiornikBledu jest zarejestrowany (nie null)
-            EH->>Dlg: pokaz dialog z wyjatkiem <br> (accept(e))
+    Note right of EH: odczytaj odbiornikBledu do zmiennej lokalnej
+    opt odbiornikBledu jest zarejestrowany (nie null)
+        EH->>Set: dodaj pelna nazwe klasy wyjatku do zbioru <br> (add(e.getClass().getName()), atomowo)
+        activate Set
+        Set-->>EH: true, gdy klasa nowa w zbiorze, false, gdy juz byla
+        deactivate Set
+        opt klasa wyjatku dodana po raz pierwszy w sesji <br> (add zwrocil true)
+            EH->>Dlg: przekaz wyjatek do dialogu <br> (accept(e))
             activate Dlg
             Dlg-->>EH: powrot
             deactivate Dlg
@@ -241,6 +241,8 @@ sequenceDiagram
 **Dlaczego tłumienie dotyczy tylko dialogu.** Jeden błąd potrafi powtarzać się w pętli (np. w handlerze zdarzeń), a dialog za każdym razem zasłaniałby użytkownikowi ekran. Log dostaje komplet wystąpień, bo to z niego diagnozuje się potem częstość i kolejność zdarzeń. Gdyby tłumić też log, utracono by dokładnie te dane.
 
 **Dlaczego sprawdzenie i zapamiętanie klasy to jedno wywołanie `add(...)`.** `add` na zbiorze współbieżnym jest atomowe i zwraca `true` tylko jednemu wątkowi. Gdyby kod najpierw pytał `contains(...)`, a potem dodawał, dwa wątki zgłaszające ten sam typ naraz mogłyby oba przejść przez tłumienie i pokazać dialog dwukrotnie.
+
+**Dlaczego odbiornik dialogu jest sprawdzany przed wpisaniem klasy do zbioru.** Wyjątek, którego użytkownik nie zobaczył, bo dialogu nie było jeszcze komu pokazać, nie może wyciszyć kolejnych wyjątków tego samego typu.
 
 **Dlaczego odbiornik jest kopiowany do zmiennej lokalnej.** Rejestracja przyjmuje także `null` (wyrejestrowanie), a pole jest zmieniane z innego wątku. Gdyby kod odczytał pole raz do sprawdzenia `!= null`, a drugi raz do wywołania `accept(...)`, między tymi dwoma odczytami inny wątek mógłby ustawić `null` i wywołanie zakończyłoby się `NullPointerException`. Zmienna lokalna daje sprawdzenie i wywołanie na tej samej referencji.
 
@@ -272,5 +274,5 @@ Pominięto typy JDK i bibliotek (`Thread`, `Throwable`, `Consumer`, `Set`, `Conc
 
 - Klasa **nie deklaruje `throws`** i sama nie rzuca wyjątku. Jest ostatnią linią obrony: nie ma gdzie dalej przekazać błędu, więc tylko zapisuje go w logu i przekazuje odbiornikom.
 - Wyjątki z samych odbiorników **nie są łapane**. W `uncaughtException` JVM ignoruje wyjątek wyrzucony z handlera, więc nie wywróci to aplikacji, ale następne kroki metody (np. dialog) się nie wykonają. W `zglosAwarieLogowania` wyjątek z odbiornika wyleci do wołającego, czyli do `init()`.
-- Wyjątek zgłoszony w `uncaughtException`, zanim odbiornik dialogu został zarejestrowany, **nie jest buforowany**. Trafia do logu i na pasek statusu (jeśli ten odbiornik jest), ale jego klasa jest już zapisana w `tlumioneKlasyBledow`, więc późniejsze wystąpienia tej klasy też nie pokażą dialogu. Bufor obsługuje wyłącznie awarię logowania.
+- Wyjątek zgłoszony w `uncaughtException`, zanim odbiornik dialogu został zarejestrowany, **nie jest buforowany**. Trafia do logu i na pasek statusu (jeśli ten odbiornik jest). Jego klasa nie trafia do `tlumioneKlasyBledow`, więc późniejsze wystąpienie tej klasy, już po rejestracji odbiornika, pokaże dialog. Bufor obsługuje wyłącznie awarię logowania.
 - Awaria logowania jest przechowywana w buforze jednomiejscowym. Drugie zgłoszenie przed rejestracją nadpisuje pierwsze (log dostaje oba ostrzeżenia).

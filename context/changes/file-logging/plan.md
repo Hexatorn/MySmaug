@@ -1182,9 +1182,8 @@ Cztery decyzje podjęte przy implementacji, których punkty 0-3 poniżej celowo 
 otwartymi:
 
 1. **Widoczność `zresetujDlaTestu()` — publiczna, nie pakietowa.** Kontrakt Kroku 0
-   zakładał metodę pakietowo-prywatną, ale `MainWindowTest` (dawniej: `ShellTest`; pakiet `controller`) i
-   `LoggingTest`/`ExceptionHandlerTest` (pakiet `logging`) sięgają do **tej samej**,
-   dzielonej instancji `HANDLER_WYJATKOW` z `MySmaugApplication` (pakiet `app`) —
+   zakładał metodę pakietowo-prywatną, ale `MainWindowTest` (dawniej: `ShellTest`; pakiet `controller`)
+   sięga do dzielonej instancji `HANDLER_WYJATKOW` z `MySmaugApplication` (pakiet `app`) —
    widoczność pakietowa zamykałaby dostęp testom spoza `logging`. Metoda publiczna,
    wzorem już publicznych `createMainWindowScene()` (dawniej: `createShellScene()`)/`configureStage()` (te też istnieją
    wyłącznie po to, żeby testy widoku szły tą samą ścieżką co produkcja). Dołożony
@@ -1356,6 +1355,32 @@ Uściśla punkt 3 aneksu z 2026-08-08 o warstwach testów:
 - `MainWindowTest.zadenDialogNieZostajeOtwarty` (`@AfterEach`) zgłasza porażkę każdego testu, który
   zostawi otwarty dialog.
 - Kryterium ręczne 7.9 zostaje: czy dialog leży **na wierzchu** głównego okna, test nie sprawdza.
+
+### Aneks (2026-12-29): zmiany w kodzie i testach po przeglądzie implementacji
+
+Uzasadnienia i dowody: `reviews/impl-review-phase-7.md` i `reviews/impl-review-phase-7-r2.md`.
+
+**Kod:**
+
+- **Żadnego loggera przed rotacją pliku logu.** `ExceptionHandler` nie ma statycznego pola z
+  loggerem, pobiera go w metodzie `log()`. Pole statyczne uruchamiało Logbacka już przy ładowaniu
+  `MySmaugApplication`, a Windows nie pozwala przenieść otwartego pliku, więc rotacja nie działała.
+  To samo ograniczenie dotyczy każdej klasy ładowanej przed rotacją w `init()`.
+- **Nazwa archiwum z niemożliwą datą** jest dla rotacji plikiem obcym: wzorzec nazwy sprawdza
+  zakresy pól daty i godziny, a `dopasujArchiwum` pomija nazwę, której nie da się sparsować.
+- **Test zapisywalności** zapisuje plik próbny 8 KB (bardzo małe pliki NTFS mieści bez przydziału
+  miejsca). Porażka usuwania pliku próbnego nie zmienia wyniku, a pozostałe pliki próbne usuwa
+  następne uruchomienie.
+
+**Testy:**
+
+- Testy leżą w `src/test/units` i `src/test/integration` (drugi katalog dodaje
+  `build-helper-maven-plugin` w `pom.xml`), nie w `src/test/java`.
+- `SessionBoundaryIntegrationTest` i `StartupRotationIntegrationTest` uruchamiają aplikację w
+  osobnym procesie, z katalogiem tymczasowym jako roboczym. Pierwszy zastąpił
+  `MySmaugApplicationTest`.
+- Testy treści logu sprawdzają tylko tekst dopisany w trakcie testu
+  (`LogTestSupportTools.trescDopisanaPrzez`).
 
 ### Changes Required
 
@@ -1639,18 +1664,15 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 
 - [x] 3.1 Kompilacja przechodzi: `./mvnw.cmd -q compile` — cf202c2
 - [x] 3.2 Cały zestaw testów zielony: `./mvnw.cmd test` — cf202c2
-- [x] 3.3 `RotacjaTest` dowodzi, że plik przekraczający próg zostaje zarchiwizowany (zmiana nazwy) — cf202c2
-- [x] 3.4 `RotacjaTest` dowodzi, że liczba plików archiwalnych jest ograniczona do limitu, z zachowaniem najnowszych — cf202c2
-- [x] 3.5 `RotacjaTest` dowodzi, że plik poniżej progu i brak pliku nie wywołują żadnej zmiany — cf202c2
+- [x] 3.3 `RotacjaTest` dowodzi, że plik przekraczający próg zostaje zarchiwizowany (zmiana nazwy) — cf202c2; test leży dziś w `LoggingTest`, patrz aneks Fazy 7
+- [x] 3.4 `RotacjaTest` dowodzi, że liczba plików archiwalnych jest ograniczona do limitu, z zachowaniem najnowszych — cf202c2; test leży dziś w `LoggingTest`, patrz aneks Fazy 7
+- [x] 3.5 `RotacjaTest` dowodzi, że plik poniżej progu i brak pliku nie wywołują żadnej zmiany — cf202c2; test leży dziś w `LoggingTest`, patrz aneks Fazy 7
 
 #### Manual
 
-- [x] 3.6 Inscenizacja czerwieni — `RotacjaTest` pada na braku archiwum przed implementacją `LogRotation` — cf202c2
+- [x] 3.6 Inscenizacja czerwieni — `RotacjaTest` pada na braku archiwum przed implementacją `LogRotation` — cf202c2; test leży dziś w `LoggingTest`, patrz aneks Fazy 7
 - [x] 3.7 Przegląd `LogRotation` — appender w `logback.xml`/`logback-test.xml` bez zmian z Fazy 1 — cf202c2
 - [x] 3.8 Weryfikacja arytmetyki na żywej aplikacji — ręczne powiększenie pliku, potem `javafx:run`, dokładnie tyle plików ile zakłada polityka — cf202c2
-
-Testy z wierszy 3.3-3.6 (`RotacjaTest`, po mapowaniu nazw `RotationTest`) leżą dziś w `LoggingTest`
-(patrz aneks Fazy 7).
 
 ### Phase 4: Handler nieobsłużonych wyjątków
 
@@ -1722,8 +1744,8 @@ Testy z wierszy 3.3-3.6 (`RotacjaTest`, po mapowaniu nazw `RotationTest`) leżą
 - [x] 7.2 Cały zestaw testów zielony: `./mvnw.cmd test` — 50/50 (trzy przebiegi pod rząd, ostatni po zdjęciu blokady ACL użytej do 7.9-7.11) — 6a044ea
 - [x] 7.3 `StanLogowaniaTest` dowodzi, że test zapisywalności zwraca stan awarii bez rzucania wyjątku — dowód w `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieZapisuBezRzucaniaWyjatku` (patrz aneks Fazy 7) — 6a044ea
 - [x] 7.4 `StanLogowaniaTest` dowodzi komunikatu na pasku statusu przy awarii — dowód w `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu` (dawniej: `ShellTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemShellaTrafiaNaBelkePoZmontowaniu`; patrz aneks Fazy 7) — 6a044ea
-- [x] 7.5 `StanLogowaniaTest` dowodzi pokazania dialogu przy awarii — dowód jednostkowy w `ExceptionHandlerTest.awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji` (odbiornik dialogu wywołany) oraz w `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu` (dialog otwarty z komunikatem awarii); położenie okna na wierzchu zostaje manualne, 7.9 (patrz aneks z 2026-12-29) — 6a044ea
-- [x] 7.6 `StanLogowaniaTest` dowodzi ciszy przy braku awarii — dowód w `MainWindowTest.brakZbuforowanejAwariiLogowaniaZostawiaBelkeStatusuMilczaca` (dawniej: `ShellTest`; patrz aneks Fazy 7), a brak dialogu pilnuje `MainWindowTest.zadenDialogNieZostajeOtwarty` — 6a044ea
+- [x] 7.5 `StanLogowaniaTest` dowodzi pokazania dialogu przy awarii — dowód jednostkowy w `ExceptionHandlerTest.awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji` (odbiornik dialogu wywołany) oraz w `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu` (dialog otwarty z komunikatem awarii); położenie okna na wierzchu zostaje manualne, 7.9 (patrz aneks z 2026-12-29) — 6a044ea, asercja dialogu: 58c7e9d
+- [x] 7.6 `StanLogowaniaTest` dowodzi ciszy przy braku awarii — dowód w `MainWindowTest.brakZbuforowanejAwariiLogowaniaZostawiaBelkeStatusuMilczaca` (dawniej: `ShellTest`; patrz aneks Fazy 7), a brak dialogu pilnuje `MainWindowTest.zadenDialogNieZostajeOtwarty` — 6a044ea, strażnik dialogu: 58c7e9d
 
 #### Manual
 
