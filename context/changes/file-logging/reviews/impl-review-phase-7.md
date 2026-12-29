@@ -109,4 +109,4 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Location**: src/main/java/hexatorn/mysmaug/logging/ErrorDialog.java:29
 - **Detail**: Brak `initOwner`; modalny dialog może schować się za głównym oknem bez ramki.
 - **Fix**: `initOwner`, gdy scena ma już okno.
-- **Decision**: PENDING
+- **Decision**: DISMISSED — sprawdzone na żywej aplikacji (plik logu tylko do odczytu): dialog błędu zostaje zawsze na wierzchu, a główne okno jest zablokowane do czasu jego zamknięcia, bo dialog jest modalny. Kod bez zmian.
