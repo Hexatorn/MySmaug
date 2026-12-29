@@ -125,6 +125,24 @@ class ExceptionHandlerTest {
     }
 
     @Test
+    void wyjatekPrzedRejestracjaOdbiornikaNieTlumiDialoguDlaTejKlasy() {
+        ExceptionHandler handler = new ExceptionHandler();
+        RuntimeException przedRejestracja = new IllegalStateException("przed-rejestracja-" + System.nanoTime());
+        RuntimeException poRejestracji = new IllegalStateException("po-rejestracji-" + System.nanoTime());
+
+        // Pierwszy wyjątek pada, zanim jest komu pokazać dialog — użytkownik go nie zobaczył.
+        handler.uncaughtException(new Thread(() -> { }, "watek-przed-rejestracja"), przedRejestracja);
+        List<Throwable> zgloszone = new ArrayList<>();
+        handler.ustawOdbiornikBledu(zgloszone::add);
+        handler.uncaughtException(new Thread(() -> { }, "watek-po-rejestracji"), poRejestracji);
+
+        assertThat(zgloszone)
+                .as("Wyjątek tej samej klasy po rejestracji odbiornika nie wywołał dialogu — klasa została"
+                        + " wytłumiona przez wystąpienie, którego użytkownik nie widział")
+                .containsExactly(poRejestracji);
+    }
+
+    @Test
     void awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji() {
         ExceptionHandler handler = new ExceptionHandler();
         String komunikat = "awaria-logowania-bufor-" + System.nanoTime();

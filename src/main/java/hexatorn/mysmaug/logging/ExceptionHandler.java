@@ -166,14 +166,14 @@ public final class ExceptionHandler implements Thread.UncaughtExceptionHandler {
         if (odbiornikStatusu != null) {
             odbiornikStatusu.accept("Błąd: " + e.getClass().getSimpleName());
         }
+        // Klasa trafia do tłumionych tylko wtedy, gdy jest komu pokazać dialog — wyjątek, którego
+        // użytkownik nie zobaczył, nie może wyciszyć kolejnych tego samego typu.
         // tlumioneKlasyBledow.add(...) zwraca true tylko przy pierwszym dodaniu danej klasy — to samo
         // sprawdzenie i zapamiętanie muszą być atomowe, inaczej dwa wątki zgłaszające ten sam typ
         // naraz mogłyby obie przejść przez tłumienie i pokazać dialog dwukrotnie.
-        if (tlumioneKlasyBledow.add(e.getClass().getName())) {
-            Consumer<Throwable> odbiornikDialogu = odbiornikBledu;
-            if (odbiornikDialogu != null) {
-                odbiornikDialogu.accept(e);
-            }
+        Consumer<Throwable> odbiornikDialogu = odbiornikBledu;
+        if (odbiornikDialogu != null && tlumioneKlasyBledow.add(e.getClass().getName())) {
+            odbiornikDialogu.accept(e);
         }
     }
 }
