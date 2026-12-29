@@ -34,9 +34,9 @@ class ExceptionHandlerTest {
         RuntimeException wyjatek = new IllegalStateException(komunikat);
         Thread watek = new Thread(() -> { }, "watek-testowy-" + System.nanoTime());
 
-        new ExceptionHandler().uncaughtException(watek, wyjatek);
+        String tresc = LogTestSupportTools.trescDopisanaPrzez(PLIK_LOGU,
+                () -> new ExceptionHandler().uncaughtException(watek, wyjatek));
 
-        String tresc = Files.readString(PLIK_LOGU, StandardCharsets.UTF_8);
         assertThat(tresc)
                 .as("Brak nazwy wątku w wpisie o nieobsłużonym wyjątku")
                 .contains(watek.getName());
@@ -55,9 +55,9 @@ class ExceptionHandlerTest {
         RuntimeException wyjatek = new RuntimeException("opakowanie-zewnetrzne", przyczyna);
         Thread watek = new Thread(() -> { }, "watek-przyczyna-" + System.nanoTime());
 
-        new ExceptionHandler().uncaughtException(watek, wyjatek);
+        String tresc = LogTestSupportTools.trescDopisanaPrzez(PLIK_LOGU,
+                () -> new ExceptionHandler().uncaughtException(watek, wyjatek));
 
-        String tresc = Files.readString(PLIK_LOGU, StandardCharsets.UTF_8);
         assertThat(tresc)
                 .as("Brak linii stacktrace'u — wpis nie niesie pełnego śladu wywołań. Uwaga: build modularny"
                         + " (JPMS) dopisuje przed nazwą klasy prefiks modułu (\"hexatorn.mysmaug@.../\"),"
