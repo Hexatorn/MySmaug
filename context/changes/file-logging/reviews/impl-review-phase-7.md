@@ -30,7 +30,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Location**: src/main/java/hexatorn/mysmaug/app/MySmaugApplication.java:44, src/main/java/hexatorn/mysmaug/logging/ExceptionHandler.java:25
 - **Detail**: Statyczne pole `HANDLER_WYJATKOW` ładuje `ExceptionHandler`, którego statyczny logger uruchamia Logbacka przed `init()`. Plik logu jest otwarty, gdy `LogRotation` woła `Files.move`; na Windows przeniesienie zawodzi, a `IOException` jest połykany. Błąd sprzed Fazy 7. Komentarze w `MySmaugApplication.java:35-37` i `62-68` opisują kolejność, której kod nie zapewnia.
 - **Fix**: Pobierać logger w `ExceptionHandler` leniwie (w metodzie); zweryfikować startem z logiem powyżej 1 MB. Naprawiać razem z F2.
-- **Decision**: FIXED — leniwy logger w `ExceptionHandler`. Błąd odtworzony na żywej aplikacji (log 2 MB bez archiwum), potem stały test `LoggingTest.startAplikacjiRotujeZaDuzyPlikLogu`: czerwony przed poprawką, zielony po niej.
+- **Decision**: FIXED — leniwy logger w `ExceptionHandler`. Błąd odtworzony na żywej aplikacji (log 2 MB bez archiwum), potem stały test integracyjny `StartupRotationIntegrationTest.startAplikacjiRotujeZaDuzyPlikLogu`: czerwony przed poprawką, zielony po niej (po przeniesieniu do osobnej klasy czerwień potwierdzona ponownie).
 
 ### F2 — Zła data w nazwie archiwum może zablokować start
 

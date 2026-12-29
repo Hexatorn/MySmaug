@@ -237,7 +237,22 @@ Przykład referencyjny: `src/test/java/hexatorn/mysmaug/ResourcesTest.java`.
 
 ### 6.2 Dodanie testu integracyjnego
 
-- TBD — see §3 Phase 3 (agregacja) i Phase 4 (durability SQLite + round-trip diakrytyków).
+Test integracyjny sprawdza współpracę kilku elementów, której testy pojedynczych klas nie
+obejmują. Przykład referencyjny:
+`src/test/java/hexatorn/mysmaug/integration/StartupRotationIntegrationTest.java`.
+
+- Plik w `src/test/java/hexatorn/mysmaug/integration/` — **nie** w pakiecie lustrzanym, bo test
+  obejmuje kilka pakietów naraz.
+- Nazwa klasy kończy się na `IntegrationTest` (surefire wykrywa tylko `*Test`), plus
+  `@Tag("integration")`.
+- Asercje, komunikaty i bramka gotowości jak w §6.1.
+- **Osobny proces Javy** tylko wtedy, gdy zachowanie zależy od świeżej JVM (np. kolejność
+  ładowania klas przy starcie aplikacji). Proces startuje z module-path, z katalogiem tymczasowym
+  jako roboczym i z jawnie wskazanym produkcyjnym `logback.xml`.
+- Test zależny od zachowania systemu plików Windows ma to zapisane przy sobie.
+
+Dla agregacji i trwałości SQLite przepis jest jeszcze do uzupełnienia — see §3 Phase 3
+(agregacja) i Phase 4 (durability SQLite + round-trip diakrytyków).
 
 ### 6.3 Dodanie testu UI / nawigacji (TestFX)
 
