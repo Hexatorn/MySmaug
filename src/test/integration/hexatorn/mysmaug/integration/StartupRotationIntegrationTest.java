@@ -6,15 +6,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static hexatorn.mysmaug.logging.LogTestSupportTools.BAJTOW_NA_MB;
@@ -48,7 +43,7 @@ class StartupRotationIntegrationTest {
         Path plikLogu = katalogLogow.resolve("mysmaug.log");
         Files.copy(LogTestSupportTools.fixture1MB(), plikLogu);
 
-        uruchomStartWOsobnymProcesie(katalogRoboczy);
+        ProcessTestSupportTools.uruchomWOsobnymProcesie(StartAplikacji.class, katalogRoboczy);
 
         List<String> pliki;
         try (Stream<Path> zawartosc = Files.list(katalogLogow)) {
@@ -68,50 +63,5 @@ class StartupRotationIntegrationTest {
         public static void main(String[] args) {
             new MySmaugApplication().init();
         }
-    }
-
-    private static void uruchomStartWOsobnymProcesie(Path katalogRoboczy)
-            throws IOException, InterruptedException {
-        // Proces startuje modularnie, tak jak aplikacja (nagłówek diagnostyczny czyta wersję JavaFX
-        // z deskryptora modułu). Ścieżki przejęte z JVM testów, przerobione na bezwzględne, bo proces
-        // ma inny katalog roboczy. Klasy testowe doklejone do modułu przez --patch-module.
-        String sciezkaModulow = bezwzgledne(System.getProperty("jdk.module.path"));
-        String classpath = bezwzgledne(System.getProperty("java.class.path"));
-        Path klasyTestowe = Path.of("target", "test-classes").toAbsolutePath();
-        // Konfiguracja produkcyjna wskazana jawnie — bez tego wygrałby logback-test.xml, który
-        // pisze do innego pliku niż rotowany, i test przeszedłby mimo błędu.
-        Path konfiguracja = Path.of("src", "main", "resources", "logback.xml").toAbsolutePath();
-        Path wyjscie = katalogRoboczy.resolve("wyjscie-procesu.txt");
-
-        Process proces = new ProcessBuilder(
-                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Dlogback.configurationFile=" + konfiguracja,
-                "--module-path", sciezkaModulow,
-                "--class-path", classpath,
-                "--patch-module", "hexatorn.mysmaug=" + klasyTestowe,
-                "--module", "hexatorn.mysmaug/" + StartAplikacji.class.getName())
-                .directory(katalogRoboczy.toFile())
-                .redirectErrorStream(true)
-                .redirectOutput(wyjscie.toFile())
-                .start();
-
-        boolean zakonczony = proces.waitFor(60, TimeUnit.SECONDS);
-        if (!zakonczony) {
-            proces.destroyForcibly().waitFor();
-        }
-        assertThat(zakonczony)
-                .as("Osobny proces ze startem aplikacji nie zakończył się w 60 s")
-                .isTrue();
-        assertThat(proces.exitValue())
-                .as("Start aplikacji w osobnym procesie się nie powiódł:%n%s",
-                        Files.readString(wyjscie, Charset.defaultCharset()))
-                .isZero();
-    }
-
-    /** Zamienia listę ścieżek rozdzielonych separatorem systemowym na ścieżki bezwzględne. */
-    private static String bezwzgledne(String sciezki) {
-        return Stream.of(sciezki.split(Pattern.quote(File.pathSeparator)))
-                .map(sciezka -> Path.of(sciezka).toAbsolutePath().toString())
-                .collect(Collectors.joining(File.pathSeparator));
     }
 }
