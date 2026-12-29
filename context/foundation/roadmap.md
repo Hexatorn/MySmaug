@@ -19,6 +19,12 @@ top_blocker: capacity
 
 Para prowadząca wspólny budżet domowy nie potrafi wiarygodnie odpowiedzieć "ile poszło na co w danym miesiącu/roku", bo Google Sheets nie obsługuje formuł `BD.*`, na których wcześniej opierało się ich podsumowanie w Excelu. MySmaug odtwarza tę utraconą zdolność jako własna, przenośna aplikacja desktop (Windows, z pendrive, bez instalatora): klasyfikacja transakcji po kategoriach + atrybucji + typie, a następnie agregacja sum po okresach (miesiąc, rok). MVP jest świadomie single-tenant i single-platform — bez chmury, auth, importu z Excela i automatyzacji wprowadzania (te osie są post-MVP, bo przekraczają próg, za którym architektura musi iść w chmurę + autoryzację).
 
+## Dependency graph (Graf zależności)
+
+![Graf zależności roadmapy](assets/roadmap-graph.svg)
+
+Opis klas stanu i zasad rysowania: [`roadmap-graph.md`](roadmap-graph.md).
+
 ## North star (Gwiazda przewodnia)
 
 **S-01: Dodanie i trwały zapis jednej transakcji (Create) — atomic, restart-safe, kategoria opcjonalna.** To najcieńszy możliwy dowód, że warstwa danych (SQLite) i atomic write (NFR data durability) działają na realnej operacji domeny; cała reszta — lista, podsumowania, słowniki — tylko dobudowuje na tym kręgosłupie. Świadomy wybór usera: zacząć od znanego terenu (SQL), żeby kontrolować efekt AI, zanim wejdzie nieznany JavaFX.
@@ -34,7 +40,7 @@ Para prowadząca wspólny budżet domowy nie potrafi wiarygodnie odpowiedzieć "
 | F-03  | portable-persistence-baseline | (foundation) połączenie SQLite ze ścieżki w configu aplikacji (lub brak), atomic write, restart-safe, init schematu na żądanie | —  | NFR durability, NFR portability, FR-005, FR-006, FR-023 | ⚪ ready    |
 | F-04  | portable-app-packaging        | (foundation) app-image uruchamialny z portable media bez instalatora | —                | NFR portability                   | ⚪ ready    |
 | F-05  | view-navigation-shell         | (foundation) główne okno (dawniej: shell) + ostylowany sidebar + przełączanie widoków na pustych mountach | —                | Business Logic (nawigacja), NFR Localization | ✅ done     |
-| S-01  | first-transaction-persist     | dodać jedną transakcję zapisaną trwale do bazy (kategoria opcjonalna)| ✅ F-01, ⚪ F-02, ⚪ F-03, ✅ F-05 | US-01, FR-012, FR-011, FR-001, FR-022 | 🔴 proposed |
+| S-01  | first-transaction-persist     | dodać jedną transakcję zapisaną trwale do bazy (kategoria opcjonalna)| ✅ F-01, ✅ F-02, ⚪ F-03, ✅ F-05 | US-01, FR-012, FR-011, FR-001, FR-022 | 🔴 proposed |
 | S-02  | monthly-transaction-list      | zobaczyć listę transakcji bieżącego miesiąca + nawigacja prev/next   | 🔴 S-01          | US-01, FR-015                     | 🔴 proposed |
 | S-03  | monthly-summary               | zobaczyć miesięczne podsumowanie: suma per kategoria + razem przych./wyd. | 🔴 S-01      | US-01, FR-016, FR-011             | ❓ blocked  |
 | S-04  | yearly-summary                | zobaczyć roczne podsumowanie: suma per kategoria z rozbiciem po miesiącach | ❓ S-03     | FR-017                            | ❓ blocked  |
@@ -60,11 +66,11 @@ Para prowadząca wspólny budżet domowy nie potrafi wiarygodnie odpowiedzieć "
 
 Pomoc nawigacyjna — grupuje pozycje dzielące ten sam łańcuch Prerequisites (wymagań wstępnych). Kanoniczna kolejność wciąż żyje w grafie zależności poniżej; ta tabela to proponowana kolejność czytania w poprzek równoległych ścieżek.
 
-> „Graf zależności" oznacza tu **topologiczną kolejność** sekcji `## Foundations` i `## Slices` wraz z polami `Prerequisites`, a nie rysunek. Rysunek — figury i strzałki po redukcji przechodniej — stoi osobno w `context/foundation/roadmap-graph.md` i jest widokiem pochodnym: przy zmianie roadmapy trzeba go przerysować ręcznie.
+> „Graf zależności" oznacza tu **topologiczną kolejność** sekcji `## Foundations` i `## Slices` wraz z polami `Prerequisites`, a nie rysunek. Rysunek wyżej — figury i strzałki po redukcji przechodniej — jest widokiem pochodnym: przy zmianie roadmapy trzeba go przerysować ręcznie (zasady w `context/foundation/roadmap-graph.md`).
 
 | Stream (Strumień) | Theme (Temat)                  | Chain (Łańcuch)                                                      | Note (Notatka)                                                                       |
 | ------ | ------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A      | Fundamenty (kontrola, dane, UI) | ✅ `F-01` / ⚪ `F-02` / ⚪ `F-03` / ⚪ `F-04` / ✅ `F-05`             | Pięć równoległych enablerów — przy ryzyku `capacity` rób je w osobnych sesjach. F-01/F-02/F-03 zasilają S-01; F-04 zasila S-10; F-05 (główne okno, dawniej: shell) zasila S-01/S-07 i transitywnie widoki. |
+| A      | Fundamenty (kontrola, dane, UI) | ✅ `F-01` / ✅ `F-02` / ⚪ `F-03` / ⚪ `F-04` / ✅ `F-05`             | Pięć równoległych enablerów — przy ryzyku `capacity` rób je w osobnych sesjach. F-01/F-02/F-03 zasilają S-01; F-04 zasila S-10; F-05 (główne okno, dawniej: shell) zasila S-01/S-07 i transitywnie widoki. |
 | B      | Kręgosłup transakcji i agregacji | 🔴 `S-01` → 🔴 `S-02` → {🔴 `S-05`, 🔴 `S-06`, 🔴 `S-09`} ; 🔴 `S-01` → ❓ `S-03` → ❓ `S-04` | Trzon `learn`-startu: zaczyna od znanego SQL (S-01), potem rozgałęzia na listę, edycję, agregacje. S-09 dociąga `S-07` ze Stream C. |
 | C      | Słowniki                       | 🔴 `S-07` ; 🔴 `S-08`                                                | Kategorie (zależne od F-03) i beneficjent (zależny od S-01) — równolegle do Stream B. |
 | D      | Profil, onboarding, ustawienia | 🔴 `S-10` → 🔴 `S-11` ; 🔴 `S-12`                                    | Pełny cykl życia profilu i ustawień nad ziarnem profilu z S-01; S-10 dociąga F-04 ze Stream A. |
@@ -96,7 +102,7 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 - **Risk (Ryzyko):** Minimalny kontrakt: tylko struktura warstw + harness + jeden test, nie pełny pakiet testów. Ryzyko = przeciągnięcie w "architekturę na zapas"; trzymać do tego, co weryfikuje S-01. Sekwencjonowany pierwszy, bo `main_goal: learn` + testy jako twarda bramka — kontrola nad AI zaczyna się od możliwości weryfikacji.
 - **Status:** done
 
-### ⚪ F-02: Logowanie do pliku
+### ✅ F-02: Logowanie do pliku
 
 - **Outcome:** (foundation) błędy i kluczowe zdarzenia trafiają do pliku logu obok aplikacji; nieobsłużone wyjątki wątku JavaFX są przechwytywane i logowane.
 - **Change ID:** file-logging
@@ -305,7 +311,7 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 | Roadmap ID | Change ID (ID zmiany)         | Suggested issue title (Proponowany tytuł zgłoszenia)       | Ready for `/10x-plan` (Gotowe do `/10x-plan`) | Notes (Notatki) |
 | ---------- | ----------------------------- | ---------------------------------------------------------- | --------------------- | ----- |
 | ✅ F-01    | testable-domain-harness       | Harness testów + testowalna warstwa domeny (headless)      | yes                   | Uruchom `/10x-plan testable-domain-harness` — zalecany pierwszy ruch |
-| ⚪ F-02    | file-logging                  | Logowanie błędów i zdarzeń do pliku                        | yes                   | Równoległy do F-01/F-03 |
+| ✅ F-02    | file-logging                  | Logowanie błędów i zdarzeń do pliku                        | yes                   | Równoległy do F-01/F-03 |
 | ⚪ F-03    | portable-persistence-baseline | Przenośna persystencja: SQLite + atomic write + lokalizacja| yes                   | Kręgosłup S-01; równoległy do F-01/F-02 |
 | ⚪ F-04    | portable-app-packaging        | Portable app-image (jpackage), uruchomienie bez instalatora| yes                   | Potrzebny do weryfikacji US-02 (S-10); można odłożyć |
 | ✅ F-05    | view-navigation-shell         | Szkielet nawigacji: główne okno (dawniej: shell) + ostylowany sidebar + przełączanie | yes                   | Równoległy do F-01..F-04; Etap 2 (zwijanie) w Parked |

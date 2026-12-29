@@ -4,7 +4,7 @@
 > `context/foundation/roadmap.md`. Ten plik nic nie ustala — tylko rysuje to, co tam stoi.
 > Gdy roadmapa się zmieni, rysunek **nie zaktualizuje się sam**; przerysuj albo skasuj.
 >
-> Stan odwzorowany: **2026-07-28** (po archiwizacji F-01).
+> Stan odwzorowany: **2026-12-30** (po archiwizacji F-02).
 
 ## Zasada rysowania: redukcja przechodnia
 
@@ -21,8 +21,8 @@ Klasa jest **wyliczana z grafu**, a nie przepisywana z kolumny `Status` roadmapy
 
 | Klasa | Kolor | Kryterium | Pozycje |
 |-------|-------|-----------|---------|
-| zrealizowane | zielony | `status: done` w roadmapie | F-01, F-05 |
-| do wzięcia teraz | niebieski | wszystkie wymagania wstępne spełnione | F-02, F-03, F-04 |
+| zrealizowane | zielony | `status: done` w roadmapie | F-01, F-02, F-05 |
+| do wzięcia teraz | niebieski | wszystkie wymagania wstępne spełnione | F-03, F-04 |
 | zablokowane | szary | co najmniej jedno wymaganie niespełnione | S-01 … S-12 (wszystkie 12) |
 
 **Żaden wycinek nie jest dziś osiągalny** — nawet S-07, któremu brakuje wyłącznie F-03.
@@ -73,7 +73,7 @@ Ramki mają 150×56, a poziome magistrale biegną na `y` = 128 (do S-01), 150 (d
 | ID | Nazwa pełna | Klasa | Wymaga (bezpośrednio, po redukcji) |
 |----|-------------|-------|------------------------------------|
 | F-01 | Harness testów + testowalna warstwa domeny | zrealizowane | — |
-| F-02 | Logowanie do pliku | do wzięcia | — |
+| F-02 | Logowanie do pliku | zrealizowane | — |
 | F-03 | Przenośna persystencja danych (SQLite) | do wzięcia | — |
 | F-04 | Przenośne pakowanie aplikacji | do wzięcia | — |
 | F-05 | Szkielet nawigacji (główne okno + sidebar; dawniej: app-shell) | zrealizowane | — |
@@ -106,14 +106,14 @@ Pozostałe 18 krawędzi jest nieredukowalnych.
 
 ## Co z tego wynika
 
-- **Cała dostępna praca to trzy fundamenty: F-02, F-03, F-04.** Nic poza nimi nie jest dziś
+- **Cała dostępna praca to dwa fundamenty: F-03 i F-04.** Nic poza nimi nie jest dziś
   do wzięcia — każdy wycinek czeka na co najmniej jedno niespełnione wymaganie.
 - **F-03 jest najgęstszym węzłem.** Wchodzi bezpośrednio do S-01 i S-07, a przez S-01 —
   do całej reszty. Zrobienie go samego odblokowuje S-07 (bo F-05 już jest) i zbliża S-01.
-- **S-01 potrzebuje jeszcze dwóch fundamentów** — F-02 i F-03. Dopiero one otwierają
+- **S-01 potrzebuje jeszcze jednego fundamentu** — F-03. Dopiero on otwiera
   north star i, przez niego, dziesięć kolejnych wycinków.
 - **F-04 zasila wyłącznie S-10.** Najdalej odsunięty od ścieżki krytycznej; jako jedyny
-  z trójki „do wzięcia" nie przybliża S-01.
+  z pary „do wzięcia" nie przybliża S-01.
 - **Poza dwoma korzeniami (S-01, S-07) graf jest drzewem.** Jedyne dodatkowe zbiegi to
   S-09 (S-02 + S-07) i S-10 (S-01 + F-04).
 

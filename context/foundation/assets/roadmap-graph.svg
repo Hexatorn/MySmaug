@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 780" width="1060" height="780" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
 
-  <title>Graf zależności roadmapy MySmaug — stan 2026-07-28</title>
+  <title>Graf zależności roadmapy MySmaug — stan 2026-12-30</title>
 
   <defs>
     <marker id="strzalka" viewBox="0 0 10 10" refX="9" refY="5"
@@ -71,7 +71,7 @@
   <text class="id"   x="105" y="54" text-anchor="middle">F-01</text>
   <text class="opis" x="105" y="73" text-anchor="middle">harness testów</text>
 
-  <rect class="box dowziecia" x="200" y="30" width="150" height="56" rx="6"/>
+  <rect class="box zrobione"  x="200" y="30" width="150" height="56" rx="6"/>
   <text class="id"   x="275" y="54" text-anchor="middle">F-02</text>
   <text class="opis" x="275" y="73" text-anchor="middle">logowanie do pliku</text>
 
@@ -146,15 +146,15 @@
   <!-- ================= LEGENDA ================= -->
 
   <rect class="box zrobione"  x="30"  y="700" width="26" height="20" rx="4"/>
-  <text class="legenda" x="66"  y="715">zrealizowane (F-01, F-05)</text>
+  <text class="legenda" x="66"  y="715">zrealizowane (F-01, F-02, F-05)</text>
 
   <rect class="box dowziecia" x="250" y="700" width="26" height="20" rx="4"/>
-  <text class="legenda" x="286" y="715">do wzięcia teraz — wszystkie wymagania spełnione (F-02, F-03, F-04)</text>
+  <text class="legenda" x="286" y="715">do wzięcia teraz — wszystkie wymagania spełnione (F-03, F-04)</text>
 
   <rect class="box zablok"    x="710" y="700" width="26" height="20" rx="4"/>
   <text class="legenda" x="746" y="715">zablokowane — brak wymagania (cała reszta)</text>
 
   <text class="tytul" x="30" y="750">Strzałka biegnie od wymagania do tego, co ono odblokowuje. Rysunek po redukcji przechodniej: krawędź wynikająca z innej ścieżki nie jest rysowana.</text>
-  <text class="tytul" x="30" y="770">Stan odwzorowany 2026-07-28. Źródło prawdy: pola Prerequisites i Status w context/foundation/roadmap.md.</text>
+  <text class="tytul" x="30" y="770">Stan odwzorowany 2026-12-30. Źródło prawdy: pola Prerequisites i Status w context/foundation/roadmap.md.</text>
 
 </svg>
