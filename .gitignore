@@ -40,6 +40,7 @@ build/
 ### 10xDevs ###
 .agents/
 skills-lock.json
+.10x-cli.json
 .claude/
 CLAUDE.md
 CLAUDE_ccinit.md
