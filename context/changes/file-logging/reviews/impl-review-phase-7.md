@@ -89,7 +89,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Location**: src/main/java/hexatorn/mysmaug/logging/LoggingState.java:51-53
 - **Detail**: Nieudane `Files.delete` pliku próbnego daje fałszywy alarm i zostawia plik. Pusty zapis prawdopodobnie nie wykryje pełnego dysku, choć komentarz (linia 67) to sugeruje.
 - **Fix**: Zapisywać kilka bajtów; usuwanie wydzielić tak, żeby porażka nie zmieniała wyniku.
-- **Decision**: PENDING
+- **Decision**: FIXED — porażka usuwania nie zmienia wyniku, a pozostałe pliki próbne usuwa następne uruchomienie (oba testy w `LoggingTest` były czerwone przed poprawką). Plik próbny ma 8 KB zamiast kilku bajtów, bo bardzo małe pliki NTFS mieści bez przydziału miejsca. Wykrycie pełnego dysku nie ma testu i nie było sprawdzone na żywo.
 
 ### F7 — Plan i komentarze rozjechały się z kodem
 
