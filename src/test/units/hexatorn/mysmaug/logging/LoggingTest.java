@@ -123,6 +123,60 @@ class LoggingTest {
                 .isTrue();
     }
 
+    /**
+     * Test Sprawdza, że nieudane usunięcie pliku próbnego nie zmienia wyniku testu zapisywalności.
+     *
+     * <p>Trzeci argument {@code testZapisywalnosc} to sposób usunięcia pliku próbnego
+     * ({@code UsuwaniePliku}). Aplikacja przekazuje tam {@code Files::delete}, a ten test — lambdę,
+     * która w ogóle nie próbuje usuwać, tylko od razu rzuca {@code IOException}. W ten sposób test
+     * symuluje porażkę usunięcia, której na prawdziwym dysku nie da się wywołać na żądanie.
+     *
+     * <p>Udawane jest tylko usunięcie: katalog i plik próbny naprawdę powstają na dysku,
+     * a po teście sprząta je JUnit razem z {@code @TempDir}.
+     *
+     * <p>Przebieg: lambda rzuca wyjątek → {@code usunPlikProbny} łapie go i zgłasza plik do
+     * usunięcia przy zamykaniu ({@code deleteOnExit}) → test zapisywalności idzie dalej
+     * i zwraca sukces.
+     */
+    @Test
+    void nieudaneUsunieciePlikuProbnegoNieJestAwariaZapisu(@TempDir Path tmp) {
+        Path katalogLogow = tmp.resolve("log");
+
+        // Zapis pliku próbnego się udaje, nie udaje się tylko jego usunięcie — jak przy antywirusie,
+        // który na chwilę przytrzymał świeży plik.
+        LoggingState.Result wynik = LoggingState.testZapisywalnosc(katalogLogow, katalogLogow.resolve("mysmaug.log"),
+                plik -> {
+                    throw new IOException("plik próbny przytrzymany");
+                });
+
+        assertThat(wynik.zapisywalny())
+                .as("Nieudane usunięcie pliku próbnego zgłoszono jako brak możliwości zapisu logu,"
+                        + " choć zapis się powiódł")
+                .isTrue();
+    }
+
+    /**
+     * Plik próbny, którego nie udało się usunąć, ma zniknąć przy następnym udanym teście
+     * zapisywalności, a nie zostać w katalogu logów na zawsze.
+     */
+    @Test
+    void nastepneSprawdzenieSprzataPlikProbnyPozostalyPoNieudanymUsunieciu(@TempDir Path tmp) throws IOException {
+        Path katalogLogow = tmp.resolve("log");
+        Path plikLogu = katalogLogow.resolve("mysmaug.log");
+        LoggingState.testZapisywalnosc(katalogLogow, plikLogu, plik -> {
+            throw new IOException("plik próbny przytrzymany");
+        });
+
+        LoggingState.testZapisywalnosc(katalogLogow, plikLogu);
+
+        try (Stream<Path> zawartosc = Files.list(katalogLogow)) {
+            assertThat(zawartosc.map(plik -> plik.getFileName().toString()).toList())
+                    .as("Plik próbny po nieudanym usunięciu został w katalogu logów mimo kolejnego,"
+                            + " udanego sprawdzenia")
+                    .isEmpty();
+        }
+    }
+
     @Test
     void katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania(@TempDir Path tmp) throws IOException {
         Path sciezkaKatalogu = tmp.resolve("log");
