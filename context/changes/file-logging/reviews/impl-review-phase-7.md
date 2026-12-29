@@ -66,7 +66,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Severity**: ⚠️ WARNING
 - **Impact**: 🔎 MEDIUM — real tradeoff; pause to reason through it
 - **Dimension**: Safety & Quality
-- **Location**: src/test/java/hexatorn/mysmaug/controller/MainWindowTest.java:198-223
+- **Location**: src/test/units/hexatorn/mysmaug/controller/MainWindowTest.java:198-223
 - **Detail**: Zbuforowana awaria powoduje pokazanie modalnego `Alert`a, którego test nie sprawdza ani nie zamyka; może przeszkadzać kolejnym testom. Plan zostawiał pokazanie okna do weryfikacji manualnej właśnie z tego powodu.
 - **Fix**: Znaleźć dialog, sprawdzić go i zamknąć.
 - **Decision**: PENDING
@@ -76,7 +76,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Severity**: ⚠️ WARNING
 - **Impact**: 🔎 MEDIUM — real tradeoff; pause to reason through it
 - **Dimension**: Safety & Quality
-- **Location**: src/test/java/hexatorn/mysmaug/app/MySmaugApplicationTest.java:44-66
+- **Location**: src/test/units/hexatorn/mysmaug/app/MySmaugApplicationTest.java:44-66
 - **Detail**: `init()` działa na realnym `log/` (może zrotować log dewelopera i usunąć stare archiwa). Asercje szukają stałych napisów w pliku dopisywanym między przebiegami. Domyślny handler JVM nie jest przywracany.
 - **Fix**: Umożliwić podmianę katalogu logów w teście; asercje tylko na treści dopisanej w trakcie testu; przywracać domyślny handler.
 - **Decision**: PENDING
@@ -96,7 +96,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Severity**: 👁 OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Plan Adherence
-- **Location**: context/changes/file-logging/plan.md, src/main/java/hexatorn/mysmaug/logging/ExceptionHandler.java:130-136, src/test/java/hexatorn/mysmaug/logging/LoggingTest.java
+- **Location**: context/changes/file-logging/plan.md, src/main/java/hexatorn/mysmaug/logging/ExceptionHandler.java:130-136, src/test/units/hexatorn/mysmaug/logging/LoggingTest.java
 - **Detail**: Plan mówi o komunikacie „Prawdopodobnie brak praw…”, kod pokazuje „Błąd zapisu do logu…”. Nieaktualne nazwy metod w aneksie (`zbadajZapisywalnosc`, `wynikSondy`). „Sonda” została w `LoggingTest`. Javadoc wymienia testy, które nie używają wspólnej instancji. Wiersze Progress 3.3-3.6 nie mówią o przeniesieniu testów rotacji. Dowody 7.5 i 7.6 są słabsze niż deklarowane.
 - **Fix**: Uzupełnić plan aneksem i dopiskami w Progress, poprawić Javadoc i dokończyć rename.
 - **Decision**: PENDING

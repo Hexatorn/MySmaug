@@ -18,7 +18,7 @@ MySmaug to aplikacja desktopowa do budżetu domowego w JavaFX (Java 23, Maven, J
 
 - Kod źródłowy w `src/main/java/hexatorn/mysmaug/`; zasoby odwzorowują pakiet w `src/main/resources/`. Podział warstwowy: **`app`** (bootstrap — `Launcher`, `MySmaugApplication`), **`controller`** (`MainController` — powłoka) z pod-pakietem **`controller.view`** (kontrolery widoków: `EntryViewController`, `SummaryViewController`, `SettingsViewController`), **`tools`** (infrastruktura powłoki — `WindowResizeHelper`, `ThemeManager`). Domena (`model`/`service`/persystencja) dochodzi z realnymi widokami (S-01+).
 - Podklasa `Application` → `*Application`; kontrolery FXML → `*Controller`; pliki FXML → kebab-case (zapis-z-myślnikami) `*-view.fxml`.
-- Brak jeszcze `src/test/` — dodawaj testy w `src/test/java/hexatorn/mysmaug/` na JUnit Jupiter (5.x, wg @pom.xml).
+- Testy na JUnit Jupiter (5.x, wg @pom.xml): jednostkowe i UI w `src/test/units/hexatorn/mysmaug/` (pakiety lustrzane do kodu), integracyjne w `src/test/integration/hexatorn/mysmaug/integration/`, zasoby testowe w `src/test/resources/`. Przepisy: @context/foundation/test-plan.md §6.
 - Kodowanie źródeł to UTF-8 (ustawione w @pom.xml); poziom source/target to Java 23.
 
 ## Commity

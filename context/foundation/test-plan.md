@@ -162,12 +162,14 @@ z zasady #4 i ma trafić do planu wraz z powodem.
 ### 6.1 Dodanie testu jednostkowego (unit)
 
 Przepis ustalony w F-01 (`context/changes/testable-domain-harness/`).
-Przykład referencyjny: `src/test/java/hexatorn/mysmaug/ResourcesTest.java`.
+Przykład referencyjny: `src/test/units/hexatorn/mysmaug/ResourcesTest.java`.
 
 **Gdzie i jak nazwać**
 
-- Plik w `src/test/java/`, w pakiecie lustrzanym do testowanego kodu
-  (`hexatorn.mysmaug.controller` → `src/test/java/hexatorn/mysmaug/controller/`).
+- Plik w `src/test/units/`, w pakiecie lustrzanym do testowanego kodu
+  (`hexatorn.mysmaug.controller` → `src/test/units/hexatorn/mysmaug/controller/`).
+  `units/` to katalog źródeł ustawiony w `pom.xml` (`testSourceDirectory`), nie część nazwy
+  pakietu. Testy integracyjne mają osobny katalog (§6.2).
 - Nazwa klasy kończy się na `Test` — tylko taki wzorzec surefire wykrywa.
 - Klasa i metody package-private (bez `public`) — JUnit 5 tego nie wymaga.
 - Nowy pakiet testowy **nie wymaga żadnej konfiguracji modułowej**. Testy idą
@@ -239,10 +241,11 @@ Przykład referencyjny: `src/test/java/hexatorn/mysmaug/ResourcesTest.java`.
 
 Test integracyjny sprawdza współpracę kilku elementów, której testy pojedynczych klas nie
 obejmują. Przykład referencyjny:
-`src/test/java/hexatorn/mysmaug/integration/StartupRotationIntegrationTest.java`.
+`src/test/integration/hexatorn/mysmaug/integration/StartupRotationIntegrationTest.java`.
 
-- Plik w `src/test/java/hexatorn/mysmaug/integration/` — **nie** w pakiecie lustrzanym, bo test
-  obejmuje kilka pakietów naraz.
+- Plik w `src/test/integration/hexatorn/mysmaug/integration/` — **nie** w pakiecie lustrzanym, bo
+  test obejmuje kilka pakietów naraz. Katalog `src/test/integration` dokłada w `pom.xml`
+  `build-helper-maven-plugin`.
 - Nazwa klasy kończy się na `IntegrationTest` (surefire wykrywa tylko `*Test`), plus
   `@Tag("integration")`.
 - Asercje, komunikaty i bramka gotowości jak w §6.1.
@@ -257,7 +260,7 @@ Dla agregacji i trwałości SQLite przepis jest jeszcze do uzupełnienia — see
 ### 6.3 Dodanie testu UI / nawigacji (TestFX)
 
 Przepis ustalony w F-01 (`context/changes/testable-domain-harness/`, Fazy 2-3).
-Przykład referencyjny: `src/test/java/hexatorn/mysmaug/controller/MainWindowTest.java` (dawniej: `ShellTest`).
+Przykład referencyjny: `src/test/units/hexatorn/mysmaug/controller/MainWindowTest.java` (dawniej: `ShellTest`).
 
 Wszystko z §6.1 obowiązuje dalej (nazwa klasy `*Test`, pakiet lustrzany, wyłącznie AssertJ,
 `.as(...)` mówiące co się nie stało, bramka gotowości). Poniżej tylko to, co dokłada warstwa UI.
