@@ -62,9 +62,11 @@ final class ProcessTestSupportTools {
         assertThat(zakonczony)
                 .as("Osobny proces z kodem aplikacji nie zakończył się w 60 s")
                 .isTrue();
+        // new String zamienia niepoprawne bajty na znaki zastępcze, a Files.readString rzuca wtedy
+        // wyjątek, który przykryłby wynik testu (np. komunikat systemu w innym kodowaniu).
         assertThat(proces.exitValue())
                 .as("Kod aplikacji w osobnym procesie zakończył się błędem:%n%s",
-                        Files.readString(wyjscie, Charset.defaultCharset()))
+                        new String(Files.readAllBytes(wyjscie), Charset.defaultCharset()))
                 .isZero();
     }
 
