@@ -69,7 +69,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Location**: src/test/units/hexatorn/mysmaug/controller/MainWindowTest.java:198-223
 - **Detail**: Zbuforowana awaria powoduje pokazanie modalnego `Alert`a, którego test nie sprawdza ani nie zamyka; może przeszkadzać kolejnym testom. Plan zostawiał pokazanie okna do weryfikacji manualnej właśnie z tego powodu.
 - **Fix**: Znaleźć dialog, sprawdzić go i zamknąć.
-- **Decision**: PENDING
+- **Decision**: FIXED — test sprawdza i zamyka dialog, a strażnik `MainWindowTest.zadenDialogNieZostajeOtwarty` (`@AfterEach`) pilnuje pozostałych testów. Strażnik był czerwony przed poprawką testu, zielony po niej.
 
 ### F5 — Testy granic sesji dotykają prawdziwego log/ i mogą przejść, niczego nie sprawdzając
 

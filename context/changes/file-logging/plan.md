@@ -1347,6 +1347,16 @@ Zawęża aneks z 2026-08-02 („bufor uogólniony na `ExceptionHandler`") do sta
 - Temat wraca przy pierwszym wątku w tle (np. baza danych w F-03). Wtedy do rozstrzygnięcia, czy
   wystarczy zapamiętać jeden wyjątek, czy potrzebna jest lista.
 
+### Aneks (2026-12-29): test sprawdza i zamyka dialog zbuforowanej awarii
+
+Uściśla punkt 3 aneksu z 2026-08-08 o warstwach testów:
+
+- `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu`
+  sprawdza, że otwiera się dokładnie jeden dialog z komunikatem awarii w nagłówku, i zamyka go.
+- `MainWindowTest.zadenDialogNieZostajeOtwarty` (`@AfterEach`) zgłasza porażkę każdego testu, który
+  zostawi otwarty dialog.
+- Kryterium ręczne 7.9 zostaje: czy dialog leży **na wierzchu** głównego okna, test nie sprawdza.
+
 ### Changes Required
 
 #### 0. Izolacja testowa handlera (krok wstępny, przed punktem 1)
