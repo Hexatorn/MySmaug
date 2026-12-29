@@ -3,7 +3,7 @@ change_id: file-logging
 title: File logging
 status: impl_reviewed
 created: 2026-07-29
-updated: 2026-12-28
+updated: 2026-12-29
 archived_at: null
 ---
 
