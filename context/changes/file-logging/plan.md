@@ -1371,6 +1371,9 @@ Uzasadnienia i dowody: `reviews/impl-review-phase-7.md` i `reviews/impl-review-p
 - **Test zapisywalności** zapisuje plik próbny 8 KB (bardzo małe pliki NTFS mieści bez przydziału
   miejsca). Porażka usuwania pliku próbnego nie zmienia wyniku, a pozostałe pliki próbne usuwa
   następne uruchomienie.
+- **Wyjątki z przycisków FXML są rozpakowywane.** `FXMLLoader` opakowuje je w
+  `RuntimeException(InvocationTargetException(przyczyna))`. `ExceptionHandler` przekazuje przyczynę
+  na pasek statusu, do tłumienia i do dialogu, a log dostaje oryginał (`reviews/impl-review-phase-7-r3.md`, F1).
 
 **Testy:**
 

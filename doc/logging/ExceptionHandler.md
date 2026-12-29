@@ -40,6 +40,7 @@ Klasa nie ma jawnego konstruktora (instancję tworzy `new ExceptionHandler()` w 
 | `zglosAwarieLogowania(String komunikat)` | `public`: metodę można wywołać z każdej klasy, na instancji `ExceptionHandler`.<br><br>Zapisuje ostrzeżenie w logu, owija komunikat w `LoggingState.Failure` i dostarcza go do obu kanałów: natychmiast, jeśli odbiornik jest zarejestrowany, albo do bufora, jeśli nie. Metoda `void`. Wołana spoza klasy przez `MySmaugApplication.init()`. Krok po kroku w sekcji `Przepływ w zglosAwarieLogowania()` poniżej. |
 | `zresetujDlaTestu()` | `public`: metodę można wywołać z każdej klasy, na instancji `ExceptionHandler`.<br><br>Czyści zbiór `tlumioneKlasyBledow`, wyrejestrowuje oba odbiorniki i opróżnia oba bufory. Metoda `void`. Służy wyłącznie izolacji testów. Jest `public` mimo testowego przeznaczenia, bo `MainWindowTest` (pakiet `controller`) sięga do dzielonej instancji z `MySmaugApplication`, a dostęp pakietowy zamykałby ją testom spoza pakietu `logging`. |
 | `uncaughtException(Thread t, Throwable e)` | `public`: metodę można wywołać z każdej klasy, a woła ją na instancji JVM (gdy zwykły wątek bez własnego handlera zakończy się wyjątkiem) albo JavaFX (gdy wyjątek wyleci z obsługi zdarzenia na wątku FX Application Thread).<br><br>Zapisuje wyjątek w logu, wysyła krótki komunikat do odbiornika komunikatów i pokazuje dialog, ale tylko dla pierwszego wyjątku danej klasy w sesji. Metoda `void`, implementuje `Thread.UncaughtExceptionHandler` (`@Override`). Krok po kroku w sekcji `Przepływ w uncaughtException()` poniżej. |
+| `rozpakuj(Throwable wyjatek)` | `private`, `static`: metodę można wywołać tylko z kodu klasy `ExceptionHandler`, na samej klasie, bez instancji.<br>`result`: `Throwable`, prawdziwy wyjątek.<br><br>Gdy wyjątek ma układ `RuntimeException(InvocationTargetException(przyczyna))`, który `FXMLLoader` tworzy dla wyjątku z metody `onAction="#..."`, zwraca przyczynę. W każdym innym przypadku (także dla podklas `RuntimeException`) zwraca wyjątek bez zmian. Wołana tylko przez `uncaughtException(...)`. |
 
 Kod układa metody od rejestracji do zgłoszeń. Diagramy poniżej idą w kolejności cyklu życia: najpierw rejestracja, potem zgłoszenie awarii logowania, na końcu nieobsłużony wyjątek.
 
@@ -193,7 +194,9 @@ sequenceDiagram
 
 ### Opis działania
 
-Metodę woła JVM, gdy zwykły wątek bez własnego handlera zakończy się wyjątkiem, albo JavaFX, gdy wyjątek wyleci z obsługi zdarzenia na wątku FX Application Thread, na którym ten handler jest wpięty (ten wątek wtedy nie kończy działania). W obu przypadkach metoda dostaje wątek i wyjątek. Metoda najpierw zapisuje błąd w logu poziomu `ERROR`: nazwa wątku, nazwa klasy i komunikat wyjątku oraz sam wyjątek jako ostatni argument, więc SLF4J rozwija stacktrace i łańcuch przyczyn (`Caused by:`) bez dodatkowego kodu. Ten zapis dostaje każde wystąpienie, bez limitu.
+Metodę woła JVM, gdy zwykły wątek bez własnego handlera zakończy się wyjątkiem, albo JavaFX, gdy wyjątek wyleci z obsługi zdarzenia na wątku FX Application Thread, na którym ten handler jest wpięty (ten wątek wtedy nie kończy działania). W obu przypadkach metoda dostaje wątek i wyjątek. Metoda najpierw zapisuje błąd w logu poziomu `ERROR`: nazwa wątku, nazwa klasy i komunikat wyjątku oraz sam wyjątek jako ostatni argument, więc SLF4J rozwija stacktrace i łańcuch przyczyn (`Caused by:`) bez dodatkowego kodu. Ten zapis dostaje każde wystąpienie, bez limitu, i zawsze z oryginalnym wyjątkiem.
+
+Następnie `rozpakuj(e)` zdejmuje opakowanie, które `FXMLLoader` dokłada do wyjątków z przycisków. Wynik trafia do zmiennej `pokazywany` i to on, a nie `e`, jest używany w dalszych krokach.
 
 Potem metoda odczytuje odbiornik komunikatów do zmiennej lokalnej. Jeśli jest zarejestrowany, wysyła mu krótki napis „Błąd: ” z prostą nazwą klasy wyjątku. Następnie odczytuje odbiornik dialogu. Jeśli nie jest zarejestrowany, na tym kończy i nie zapisuje klasy wyjątku w zbiorze `tlumioneKlasyBledow`. Jeśli jest, dodaje pełną nazwę klasy wyjątku do zbioru. Dodanie zwraca `true` tylko przy pierwszym dodaniu tej klasy w sesji i tylko wtedy metoda przekazuje wyjątek odbiornikowi dialogu. Przy kolejnych wyjątkach tej samej klasy dialog się nie pojawia, ale log i komunikat statusu dostają je nadal.
 
@@ -214,21 +217,22 @@ sequenceDiagram
     activate Log
     Log-->>EH: powrot
     deactivate Log
+    Note right of EH: zdejmij opakowanie FXMLLoadera, jesli jest <br> (pokazywany = rozpakuj(e))
     Note right of EH: odczytaj odbiornikKomunikatow do zmiennej lokalnej
     opt odbiornikKomunikatow jest zarejestrowany (nie null)
-        EH->>Ost: wyslij krotki komunikat <br> (accept("Blad: " + prosta nazwa klasy wyjatku))
+        EH->>Ost: wyslij krotki komunikat <br> (accept("Błąd: " + pokazywany.getClass().getSimpleName()))
         activate Ost
         Ost-->>EH: powrot
         deactivate Ost
     end
     Note right of EH: odczytaj odbiornikBledu do zmiennej lokalnej
     opt odbiornikBledu jest zarejestrowany (nie null)
-        EH->>Set: dodaj pelna nazwe klasy wyjatku do zbioru <br> (add(e.getClass().getName()), atomowo)
+        EH->>Set: dodaj pelna nazwe klasy wyjatku do zbioru <br> (add(pokazywany.getClass().getName()), atomowo)
         activate Set
         Set-->>EH: true, gdy klasa nowa w zbiorze, false, gdy juz byla
         deactivate Set
         opt klasa wyjatku dodana po raz pierwszy w sesji <br> (add zwrocil true)
-            EH->>Dlg: przekaz wyjatek do dialogu <br> (accept(e))
+            EH->>Dlg: przekaz wyjatek do dialogu <br> (accept(pokazywany))
             activate Dlg
             Dlg-->>EH: powrot
             deactivate Dlg
@@ -237,6 +241,8 @@ sequenceDiagram
     EH-->>JVM: powrot
     deactivate EH
 ```
+
+**Dlaczego opakowanie z przycisków jest zdejmowane.** Każdy wyjątek z metody `onAction="#..."` ma po opakowaniu tę samą klasę `RuntimeException`. Bez zdjęcia opakowania pasek i dialog nie nazywałyby błędu, a pierwszy dialog wyciszałby wszystkie następne błędy z przycisków. Zdejmowany jest tylko dokładnie ten układ, żeby nie zgubić informacji z innych łańcuchów przyczyn.
 
 **Dlaczego tłumienie dotyczy tylko dialogu.** Jeden błąd potrafi powtarzać się w pętli (np. w handlerze zdarzeń), a dialog za każdym razem zasłaniałby użytkownikowi ekran. Log dostaje komplet wystąpień, bo to z niego diagnozuje się potem częstość i kolejność zdarzeń. Gdyby tłumić też log, utracono by dokładnie te dane.
 

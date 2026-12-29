@@ -26,7 +26,7 @@ Aplikację można uruchomić dwiema drogami, obie kończą się tym samym wywoł
   aplikację (jlink/jpackage), tam nie ma Mavena, potrzebny jest goły plik wykonywalny.
 - **`mvn javafx:run`**: wtyczka `javafx-maven-plugin` (konfiguracja `mainClass` w `pom.xml`)
   sama, pod maską, woła `Application.launch(...)` na `MySmaugApplication`, z pominięciem
-  `Launcher`a. Ścieżka używana w developmencie i w testach tego repo.
+  `Launcher`a. Ścieżka używana w developmencie (testy tego repo jej nie używają).
 
 Obie drogi kończą się w `Application.launch(MySmaugApplication.class, args)`. Stąd zasada
 obowiązująca w całej tej klasie: **logika bootstrapu należy do `init()`/`start()`, nigdy do
@@ -368,9 +368,10 @@ zarządza jasnym/ciemnym motywem.
 - `start(Stage)` (i pomocnicze `createMainWindowScene()`) deklarują `throws IOException`, błąd
   ładowania pliku FXML propaguje się dalej, bez łapania na tym poziomie (patrz
   `MainController.loadView` dla ścieżki, która faktycznie loguje przed rzuceniem wyjątku).
-- Sprawdzenie zapisywalności logów i rotacja plików logu **nigdy nie rzucają wyjątku**, obie zwracają
-  wynik jako dane (`LoggingState.Result` / połknięcie w `LogRotation`), żeby awaria dysku nie
-  mogła zablokować startu całej aplikacji.
+- Sprawdzenie zapisywalności logów **nigdy nie rzuca wyjątku**, zwraca wynik jako dane
+  (`LoggingState.Result`). Rotacja plików logu połyka `IOException`, ale `UncheckedIOException`
+  z przeglądania katalogu (`Files.list`) nie jest łapany i przerwałby `init()`
+  (patrz [LogRotation](../logging/LogRotation.md)).
 - `zglosAwarieLogowania` i handler wyjątków też nie rzucają wyjątku dalej, to ostatnia linia obrony;
   wyjątek stąd nie miałby już gdzie trafić.
 

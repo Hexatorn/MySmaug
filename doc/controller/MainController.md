@@ -157,7 +157,7 @@ Pola `@FXML` (`root`, `btn…`, `lblStatus`) opisuje sekcja `Powiązanie z main-
 - Po zbudowaniu sceny `MySmaugApplication` wstrzykuje manager motywu przez `setThemeManager(...)`.
 - Następnie `MySmaugApplication` rejestruje `pokazBlad(...)` w `ExceptionHandler` jako odbiornik komunikatów.
 - W trakcie działania aplikacji JavaFX woła metody `onAction...` i `onTitleBar...` w odpowiedzi na zdarzenia z elementów zdefiniowanych w FXML.
-- Niezależnie od tego `ExceptionHandler` woła `pokazBlad(...)` przez zarejestrowany odbiornik, kiedy JavaFX albo JVM zgłosi wątek zakończony wyjątkiem (także przy obsłudze zdarzenia na wątku FX) albo gdy logowanie do pliku zawiedzie (komunikat czeka wtedy w buforze do rejestracji odbiornika).
+- Niezależnie od tego `ExceptionHandler` woła `pokazBlad(...)` przez zarejestrowany odbiornik, kiedy wyjątek nie zostanie obsłużony (JVM zgłasza go, gdy zwykły wątek kończy się wyjątkiem, a JavaFX, gdy wyjątek wyleci z obsługi zdarzenia na wątku FX, który działa dalej) albo gdy logowanie do pliku zawiedzie (komunikat czeka wtedy w buforze do rejestracji odbiornika).
 
 ### Diagram
 
@@ -210,7 +210,7 @@ sequenceDiagram
     activate MC
     MC-->>JFX: powrot
     deactivate MC
-    JFX->>EH: wyjatek zakonczyl watek, takze przy obsludze zdarzenia <br> na watku FX Application Thread <br> (uncaughtException(t, e))
+    JFX->>EH: zglos nieobsluzony wyjatek: watek zakonczyl sie wyjatkiem <br> albo wyjatek wylecial z obslugi zdarzenia na watku <br> FX Application Thread, ktory dziala dalej <br> (uncaughtException(t, e))
     activate EH
     EH->>MC: pokaz komunikat bledu na pasku statusu <br> (pokazBlad(komunikat), wolane przez referencje controller::pokazBlad jako odbiornik.accept(komunikat))
     activate MC
