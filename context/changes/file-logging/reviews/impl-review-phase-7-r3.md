@@ -34,7 +34,7 @@
   - Tradeoff: Handler musi znać sposób opakowywania przez FXMLLoader.
   - Confidence: MEDIUM — przed poprawką trzeba potwierdzić opakowanie testem.
   - Blind spot: Nie sprawdzono na żywej aplikacji.
-- **Decision**: FIXED — `ExceptionHandler.rozpakuj` zdejmuje dokładnie ten układ opakowań. Test `ExceptionHandlerTest.wyjatkiZPrzyciskowFxmlSaRozpakowaneITlumioneWedlugPrawdziwejKlasy`: czerwony przed poprawką (pasek statusu pokazał klasę opakowania), zielony po niej (10/10 w klasie). Test buduje opakowanie ręcznie; na żywej aplikacji nie sprawdzono.
+- **Decision**: FIXED — `ExceptionHandler.rozpakuj` zdejmuje dokładnie ten układ opakowań. Test `ExceptionHandlerTest.wyjatkiZPrzyciskowFxmlSaRozpakowaneITlumioneWedlugPrawdziwejKlasy`: czerwony przed poprawką (pasek statusu pokazał klasę opakowania), zielony po niej (10/10 w klasie). Sprawdzone też na żywej aplikacji (dwa przyciski z tymczasowym `throw`): log potwierdził opakowanie `RuntimeException(InvocationTargetException)`, pasek statusu i dialogi pokazały prawdziwe klasy i komunikaty, a dwa różne błędy dały dwa dialogi. Brak ponownego dialogu dla powtórzonego błędu wynika pośrednio z logu (kliknięcia co ok. 0,2 s, niemożliwe przy modalnym dialogu).
 
 ### F2 — ExceptionHandlerTest nadal czyta cały dopisywany plik logu
 
