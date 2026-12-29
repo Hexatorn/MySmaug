@@ -1374,6 +1374,8 @@ Uzasadnienia i dowody: `reviews/impl-review-phase-7.md` i `reviews/impl-review-p
 - **Wyjątki z przycisków FXML są rozpakowywane.** `FXMLLoader` opakowuje je w
   `RuntimeException(InvocationTargetException(przyczyna))`. `ExceptionHandler` przekazuje przyczynę
   na pasek statusu, do tłumienia i do dialogu, a log dostaje oryginał (`reviews/impl-review-phase-7-r3.md`, F1).
+- **Porządki w `MainController` z commita Fazy 7** (bez zmiany zachowania): `ACTIVE_CLASS` to teraz
+  `CSS_CLASS_ACTIVE`, `STATUS_ERROR_CLASS` to `CSS_CLASS_STATUS_ERROR`, zmieniona też kolejność metod.
 
 **Testy:**
 

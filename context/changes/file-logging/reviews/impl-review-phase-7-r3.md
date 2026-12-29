@@ -64,4 +64,4 @@
 - **Location**: context/changes/file-logging/plan.md (aneksy Fazy 7)
 - **Detail**: Commit zmienił nazwy `ACTIVE_CLASS` → `CSS_CLASS_ACTIVE` i `STATUS_ERROR_CLASS` → `CSS_CLASS_STATUS_ERROR` oraz kolejność metod. Commit o nazwach mówi, plan nie. Zmiany zachowania w diffie nie stwierdzono.
 - **Fix**: Jedno zdanie w aneksie albo pominąć.
-- **Decision**: PENDING
+- **Decision**: FIXED — dopisane w aneksie Fazy 7 w `plan.md`.
