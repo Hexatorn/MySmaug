@@ -106,3 +106,17 @@
 - **Problem**: Potwierdzenie czerwieni nowego modułu (checkbox typu 4.5) zostaje odhaczone dopiero na końcu fazy, po wielu kolejnych krokach (wpięcie, dalsza diagnostyka), zamiast od razu po GREEN modułu — checkbox wisi otwarty przez cały dalszy ciąg fazy.
 - **Rule**: Zamknij i potwierdź (w tym odhacz checkbox w Progress) cały cykl red-green dla nowego modułu W IZOLACJI, zanim przejdziesz do jego wpięcia w istniejący kod.
 - **Applies to**: tdd, implement
+
+## Wyjątek z onAction w FXML przychodzi opakowany — testuj i obsługuj ten kształt
+
+- **Context**: Obsługa błędów w aplikacji JavaFX z FXML: handler nieobsłużonych wyjątków, dialogi, pasek statusu i każdy kod, który patrzy na klasę albo komunikat wyjątku z metody `onAction="#..."`.
+- **Problem**: `FXMLLoader` opakowuje wyjątek w `RuntimeException(InvocationTargetException(przyczyna))`. Pasek i dialog pokazywały nazwy opakowań, a pierwszy dialog tłumił wszystkie następne błędy z przycisków. Testy przechodziły, bo podawały handlerowi goły wyjątek; błąd przeszedł dwie tury przeglądu.
+- **Rule**: Kod, który rozróżnia wyjątki, ma najpierw zdjąć to opakowanie, a jego test ma podawać wyjątek w takim kształcie, w jakim dostarcza go framework. Ogólniej: zanim napiszesz test handlera, sprawdź w logu działającej aplikacji, co handler naprawdę dostaje.
+- **Applies to**: plan, implement, tdd, impl-review
+
+## Asercje na pliku logu sprawdzają tylko treść dopisaną w trakcie testu
+
+- **Context**: Testy czytające plik, który jest dopisywany i przeżywa między przebiegami (`target/test-logs/mysmaug-test.log`, `append=true`).
+- **Problem**: Asercję na stałym napisie (nazwa klasy, `\tat `, znacznik sesji) spełniał wpis z dawnego przebiegu, więc test był zielony po usunięciu sprawdzanej funkcji. Ta sama wada wracała w trzech turach przeglądu, bo za każdym razem poprawiano tylko wskazane testy.
+- **Rule**: Czytaj takie pliki wyłącznie przez `LogTestSupportTools.trescDopisanaPrzez`. Gdy naprawiasz tę wadę w jednym teście, przeszukaj wszystkie testy czytające ten plik i popraw je w tej samej zmianie.
+- **Applies to**: implement, tdd, impl-review
