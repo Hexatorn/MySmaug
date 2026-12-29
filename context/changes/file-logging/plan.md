@@ -241,7 +241,7 @@ Fazy 1. Celowe, nie przeoczenie.
 
 **Wykrycie awarii zapisu nie może polegać na wyjątku z Logbacka.** Logback przy
 nieudanym utworzeniu pliku nie rzuca — raportuje przez własny `StatusManager` i
-milczy funkcjonalnie. Wykrycie robimy sondą niezależną od biblioteki: próba
+milczy funkcjonalnie. Wykrycie robimy testem zapisywalności niezależnym od biblioteki: próba
 utworzenia katalogu i sprawdzenie zapisywalności, przed inicjalizacją logowania.
 
 **Testy widoków wymagają żywej sesji MCP `ide`.** Zanim uznasz test z Faz 5-7 za
@@ -430,7 +430,7 @@ zamknięcie od crashu — brak wpisu „koniec" jest wtedy sam w sobie sygnałem
 dopisywaniu do jednego pliku między uruchomieniami granice sesji są jedyną
 nawigacją.
 
-**Contract**: Start — sonda katalogu logów i nagłówek diagnostyczny w
+**Contract**: Start — test zapisywalności katalogu logów i nagłówek diagnostyczny w
 `MySmaugApplication.init()`, czyli przed `start()` i przed złożeniem sceny.
 **Nie** w `Launcher.main`: to nie jest punkt wejścia dla `javafx:run` (patrz
 `## Current State Analysis`), a `init()` pokrywa oba wejścia jednym zapisem.
@@ -510,7 +510,7 @@ Osobna faza, bo „konfiguracja mówi `maxFileSize=1MB`" jest założeniem, a do
 wymaga faktycznego zapełnienia pliku — czyli innego rodzaju testu niż reszta
 fundamentu.
 
-### Aneks (2026-07-31): mechanizm rotacji zmieniony — sonda startowa zamiast RollingFileAppender
+### Aneks (2026-07-31): mechanizm rotacji plików logu zmieniony — rotacja przy starcie zamiast RollingFileAppender
 
 Pierwotny kontrakt (appender rotujący `RollingFileAppender` + `FixedWindowRollingPolicy`)
 celował w klasę, którą aktualna dokumentacja Logbacka (sprawdzona przez `ctx7`,
@@ -529,10 +529,10 @@ LoggerFactory.getLogger(...)` — inicjalizowane przy **ładowaniu klasy**, czyl
 przed ciałem `init()`. Faza 1 potwierdziła empirycznie (patrz aneks tamtej fazy),
 że Logback otwiera plik logu w tym samym momencie, w którym pada pierwszy
 `LoggerFactory.getLogger(...)` w całej JVM. Skutek: dzisiejszy kod **już** otwiera
-plik logu, zanim `init()` zdąży cokolwiek sprawdzić — sonda rotacji wstawiona na
+plik logu, zanim `init()` zdąży cokolwiek sprawdzić — rotacja plików logu wstawiona na
 początek ciała `init()` przyszłaby za późno. Rozwiązanie: `log` przestaje być
 polem statycznym z inline-inicjalizacją i staje się przypisywany jako pierwsza
-instrukcja w `init()`, ale **po** sondzie rotacji — sonda jest czystym I/O
+instrukcja w `init()`, ale **po** rotacji plików logu — ta rotacja jest czystym I/O
 (`Files`), bez żadnego wywołania SLF4J, więc sama niczego nie wyzwala.
 
 **Skutek dla kontraktu tej fazy:** `logback.xml` i `logback-test.xml` **nie
@@ -580,22 +580,22 @@ limit plików archiwalnych. Gdy plik nie istnieje albo mieści się w progu — 
 robi. Gdy przekracza próg — `Files.move` na nazwę z dopisaną datą i czasem
 (sufiks sortowalny leksykograficznie = chronologicznie), potem usuwa najstarsze
 nadmiarowe archiwa, zostawiając ich tyle, ile wynosi limit. Porażka (np. brak uprawnień)
-jest **połykana** — ta sama zasada co `sondujKatalogLogow` w
-`MySmaugApplication.java:100-106`: rotacja nie może przerwać startu aplikacji.
+jest **połykana** — ta sama zasada co w teście zapisywalności
+(`LoggingState.testZapisywalnosc`): rotacja nie może przerwać startu aplikacji.
 
 #### 2. Wpięcie w start aplikacji
 
 **File**: `src/main/java/hexatorn/mysmaug/app/MySmaugApplication.java`
 
-**Intent**: Uruchomić sondę rotacji zanim padnie pierwszy
+**Intent**: Uruchomić rotację plików logu zanim padnie pierwszy
 `LoggerFactory.getLogger(...)` w całej JVM (patrz aneks powyżej — inaczej Logback
 zdąży otworzyć plik pierwszy).
 
 **Contract**: Wywołanie `LogRotation.obrocJesliZaDuzy(...)` w `init()`, po
-`sondujKatalogLogow()` (potrzebuje istniejącego katalogu) i **przed**
+`testZapisywalnosc()` (potrzebuje istniejącego katalogu) i **przed**
 przypisaniem pola `log`. Pole `log` przestaje być `static final` z
 inline-inicjalizacją; staje się przypisywane jako pierwsza instrukcja
-`LoggerFactory.getLogger(...)` zaraz po sondzie rotacji, w `init()`. `stop()`
+`LoggerFactory.getLogger(...)` zaraz po rotacji plików logu, w `init()`. `stop()`
 korzysta z tego samego pola instancyjnego bez zmian w swojej treści.
 
 #### 3. Test rotacji
@@ -1149,13 +1149,13 @@ Wymaga bufora, bo w chwili wykrycia awarii scena JavaFX jeszcze nie istnieje.
 Bufor i dialog są jednym mechanizmem — bufor nie ma innego konsumenta, a dialog
 bez niego nie ma jak zadziałać — więc idą w jednej fazie.
 
-### Aneks (2026-08-02): bufor uogólniony na `ExceptionHandler`, nie tylko sonda zapisywalności
+### Aneks (2026-08-02): bufor uogólniony na `ExceptionHandler`, nie tylko test zapisywalności
 
 Odkrycie przy weryfikacji manualnej Fazy 5 (kryterium 5.12): wyjątek rzucony w
 `init()` **przed** rejestracją odbiornika w `createMainWindowScene()` (dawniej: `createShellScene()`)/`start()` trafia dziś
 tylko do logu — pasek statusu milczy, bo `ExceptionHandler.odbiornikKomunikatow` jest
 wtedy `null` (zgodnie z kontraktem Fazy 5: „odbiornik musi znosić brak konsumenta").
-Pierwotny kontrakt tej fazy ograniczał bufor wyłącznie do sondy zapisywalności
+Pierwotny kontrakt tej fazy ograniczał bufor wyłącznie do testu zapisywalności
 katalogu logów, co zostawiłoby **każdy inny** wyjątek zgłoszony przed zmontowaniem
 głównego okna (dawniej: shell) bez żadnej ścieżki do UI — luka nienazwana w pierwotnym planie.
 
@@ -1169,7 +1169,7 @@ Fazy 5: „Ten sam szew obsłuży bufor z Fazy 7 i potwierdzenie zapisu z S-01, 
 drugiego mechanizmu."
 
 Skutek dla kontraktu poniżej: `StanLogowania` przestaje być odrębnym mechanizmem
-bufora. Zostaje **sondą** zapisywalności, która przy awarii zgłasza komunikat przez
+bufora. Zostaje **testem** zapisywalności, który przy awarii zgłasza komunikat przez
 ten sam kanał co `ExceptionHandler.uncaughtException` — dokładny kształt API
 współdzielonego kanału (czy `ExceptionHandler` dostaje osobną metodę zgłoszeniową dla
 nadawców innych niż `uncaughtException`, i jak to spina się z dialogiem z Fazy 6) do
@@ -1202,13 +1202,13 @@ otwartymi:
 3. **Warstwy testów — decyzja usera w tej turze, wzorem aneksów Faz 5-6: rozbudowa
    istniejącej klasy zamiast nowego pliku.** Kontrakt punktu 1 zakładał osobny plik
    `StanLogowaniaTest.java` (`LoggingStateTest` po mapowaniu nazw z aneksu Fazy 1).
-   Dowód sondy zapisywalności trafił zamiast tego do **`LoggingTest`** (Faza 1) — user
+   Dowód testu zapisywalności trafił zamiast tego do **`LoggingTest`** (Faza 1) — user
    ocenił, że to wciąż „czy logowanie działa". Przy tej samej okazji **`RotationTest`**
    (Faza 3) też połączony do `LoggingTest` — dziś jedna klasa niesie dowód: zapisu z
-   diakrytykami, sondy zapisywalności i rotacji, wszystkie bez UI. Skutek: kryteria
+   diakrytykami, testu zapisywalności i rotacji, wszystkie bez UI. Skutek: kryteria
    7.3/7.6 poniżej („`StanLogowaniaTest` dowodzi...") czytaj przez to mapowanie — dowód
-   sondy leży w `LoggingTest.zapisywalnyKatalogDajeSukcesSondy` i
-   `.katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania`.
+   testu zapisywalności leży w `LoggingTest.zapisywalnyKatalogDajeSukcesTestuZapisywalnosci` i
+   `.katalogLogowZastapionyPlikiemDajeAwarieZapisuBezRzucaniaWyjatku`.
 
    Dowód bufora (kryteria 7.4/7.5 — komunikat na belce, dialog przy awarii) rozbity
    podobnie jak Fazy 6: mechanizm bufora obu kanałów (buforowanie **i** natychmiastowe
@@ -1316,20 +1316,20 @@ Trzy uwagi usera po zobaczeniu realnego dialogu na żywej aplikacji:
 
 **Naprawa (test-first):**
 
-- `LoggingState.zbadajZapisywalnosc` łapie teraz `AccessDeniedException` osobno od ogólnego
+- `LoggingState.testZapisywalnosc` łapie teraz `AccessDeniedException` osobno od ogólnego
   `IOException`: jednoznaczna odmowa praw daje stanowczy komunikat („Brak praw zapisu do katalogu
   logów lub pliku logu (`<ścieżka>`)."), inna awaria I/O (katalog zastąpiony plikiem, brak miejsca
-  na dysku) daje ostrożny („Prawdopodobnie brak praw zapisu do katalogu logów lub pliku logu
-  (`<ścieżka>`)."). Ścieżka pliku logu wbudowana w komunikat tu, nie dublowana wyżej —
-  `MySmaugApplication.init()` przekazuje `wynikSondy.przyczyna()` do `zglosAwarieLogowania`
-  wprost, bez własnego prefiksu ze ścieżką.
+  na dysku) pokazuje komunikat wyjątku, bez zgadywania przyczyny („Błąd zapisu do logu
+  (`<ścieżka>`): `<komunikat wyjątku>`"). Ścieżka pliku logu wbudowana w komunikat tu, nie
+  dublowana wyżej — `MySmaugApplication.init()` przekazuje `wynikSprawdzenia.przyczyna()` do
+  `zglosAwarieLogowania` wprost, bez własnego prefiksu ze ścieżką.
 - `ErrorDialog.zbuduj` rozpoznaje `LoggingState.Failure` i pokazuje dla niego inną treść: „Ścieżka
   pliku logu: `<ścieżka>`. Zapis do niego może być niepełny albo się nie udać." — bez obietnicy
   „pełny zapis". Dla zwykłych wyjątków (Faza 4/6) stara treść zostaje, bo tam jest prawdziwa.
 
-Nowe/rozszerzone testy: `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania`
-(asercja na „Prawdopodobnie brak praw zapisu"),
-`LoggingTest.istniejacyPlikLoguTylkoDoOdczytuDajeAwarieSondyMimoZeKatalogPozwalaTworzycNowePliki`
+Nowe/rozszerzone testy: `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieZapisuBezRzucaniaWyjatku`
+(asercja na „Błąd zapisu do logu", bez „Brak praw zapisu"),
+`LoggingTest.istniejacyPlikLoguTylkoDoOdczytuDajeAwarieZapisuMimoZeKatalogPozwalaTworzycNowePliki`
 (asercja na „Brak praw zapisu", bez „Prawdopodobnie"),
 `MainWindowTest.dialogAwariiLogowaniaNieObiecujePelnegoZapisuWPlikuLogu` (dawniej: `ShellTest`). Dwa zielone przebiegi
 potwierdzone.
@@ -1381,7 +1381,7 @@ wszędzie tam, gdzie test dotyka `HANDLER_WYJATKOW` (nie dotyczy testów wołaj�
 własne, świeże instancje). Realizacja **przed** punktem 1 tej fazy, żeby
 `StanLogowaniaTest` od razu powstawał na czystym stanie.
 
-#### 1. Sonda zapisywalności
+#### 1. Test zapisywalności
 
 **File**: `src/main/java/hexatorn/mysmaug/logging/StanLogowania.java`
 
@@ -1390,11 +1390,11 @@ nieudanym utworzeniu pliku nie rzuca, tylko milczy funkcjonalnie) i zgłosić j�
 ogólny bufor `ExceptionHandler` (patrz aneks powyżej) — bez własnego, odrębnego
 bufora do ręcznego opróżnienia.
 
-**Contract**: Sonda przed inicjalizacją logowania: próba utworzenia katalogu `log/`
-i sprawdzenie zapisywalności. Wynik zapamiętany wraz z przyczyną w formie zdatnej
-do pokazania użytkownikowi. Sonda nie może przerwać startu aplikacji — jej
-porażka jest danymi, nie wyjątkiem. Wołana z `MySmaugApplication.init()` (Faza 2
-już tam sonduje katalog — ta faza dokłada zapamiętanie wyniku).
+**Contract**: Test zapisywalności przed inicjalizacją logowania: próba utworzenia katalogu
+`log/` i sprawdzenie zapisywalności. Wynik zapamiętany wraz z przyczyną w formie zdatnej
+do pokazania użytkownikowi. Test nie może przerwać startu aplikacji — jego
+porażka jest danymi, nie wyjątkiem. Wołany z `MySmaugApplication.init()` (Faza 2
+już tam sprawdza katalog — ta faza dokłada zapamiętanie wyniku).
 
 #### 2. Opróżnienie bufora po zmontowaniu głównego okna (dawniej: shell)
 
@@ -1420,7 +1420,7 @@ statusu), do rozstrzygnięcia przy realnym starcie tej fazy.
 **Intent**: Dowieść, że awaria logowania jest widoczna, a nie cicha — i że nie
 przerywa startu.
 
-**Contract**: Część bez UI: sonda wskazująca katalog niezapisywalny zwraca stan
+**Contract**: Część bez UI: test zapisywalności na katalogu niezapisywalnym zwraca stan
 awarii z przyczyną, **bez rzucania**. Część TestFX (`@Tag("ui")`): przy buforze
 niosącym awarię po zmontowaniu głównego okna (dawniej: shell) pasek statusu pokazuje komunikat błędu i
 pojawia się dialog; przy buforze pustym belka milczy i dialogu nie ma. Druga
@@ -1433,7 +1433,7 @@ zawsze.
 
 - Kompilacja przechodzi: `./mvnw.cmd -q compile`
 - Cały zestaw testów zielony: `./mvnw.cmd test`
-- `StanLogowaniaTest` dowodzi, że sonda zwraca stan awarii bez rzucania wyjątku
+- `StanLogowaniaTest` dowodzi, że test zapisywalności zwraca stan awarii bez rzucania wyjątku
 - `StanLogowaniaTest` dowodzi komunikatu na pasku statusu przy awarii
 - `StanLogowaniaTest` dowodzi pokazania dialogu przy awarii
 - `StanLogowaniaTest` dowodzi ciszy przy braku awarii
@@ -1465,7 +1465,7 @@ zawsze.
 - Rotacja: plik archiwalny powstaje, liczba plików ograniczona, najnowszy wpis w
   pliku aktywnym
 - Handler wyjątków zapisuje komunikat, klasę, stacktrace i **przyczynę źródłową**
-- Sonda zapisywalności zwraca stan awarii bez rzucania
+- Test zapisywalności zwraca stan awarii bez rzucania wyjątku
 
 ### Testy widoków (TestFX, realny ekran, Fazy 5-7)
 
@@ -1649,6 +1649,9 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 - [x] 3.7 Przegląd `LogRotation` — appender w `logback.xml`/`logback-test.xml` bez zmian z Fazy 1 — cf202c2
 - [x] 3.8 Weryfikacja arytmetyki na żywej aplikacji — ręczne powiększenie pliku, potem `javafx:run`, dokładnie tyle plików ile zakłada polityka — cf202c2
 
+Testy z wierszy 3.3-3.6 (`RotacjaTest`, po mapowaniu nazw `RotationTest`) leżą dziś w `LoggingTest`
+(patrz aneks Fazy 7).
+
 ### Phase 4: Handler nieobsłużonych wyjątków
 
 #### Automated
@@ -1717,14 +1720,14 @@ Zapisy dla przyszłych zmian, żeby decyzje nie wyparowały z rozmowy
 
 - [x] 7.1 Kompilacja przechodzi: `./mvnw.cmd -q compile` — 6a044ea
 - [x] 7.2 Cały zestaw testów zielony: `./mvnw.cmd test` — 50/50 (trzy przebiegi pod rząd, ostatni po zdjęciu blokady ACL użytej do 7.9-7.11) — 6a044ea
-- [x] 7.3 `StanLogowaniaTest` dowodzi, że sonda zwraca stan awarii bez rzucania wyjątku — dowód w `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania` (patrz aneks Fazy 7) — 6a044ea
+- [x] 7.3 `StanLogowaniaTest` dowodzi, że test zapisywalności zwraca stan awarii bez rzucania wyjątku — dowód w `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieZapisuBezRzucaniaWyjatku` (patrz aneks Fazy 7) — 6a044ea
 - [x] 7.4 `StanLogowaniaTest` dowodzi komunikatu na pasku statusu przy awarii — dowód w `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu` (dawniej: `ShellTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemShellaTrafiaNaBelkePoZmontowaniu`; patrz aneks Fazy 7) — 6a044ea
-- [x] 7.5 `StanLogowaniaTest` dowodzi pokazania dialogu przy awarii — dowód jednostkowy w `ExceptionHandlerTest.awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji` (odbiornik dialogu wywołany); realne pokazanie okna zostaje manualne, 7.9 (patrz aneks Fazy 7) — 6a044ea
-- [x] 7.6 `StanLogowaniaTest` dowodzi ciszy przy braku awarii — dowód w `MainWindowTest.brakZbuforowanejAwariiLogowaniaZostawiaBelkeStatusuMilczaca` (dawniej: `ShellTest`; patrz aneks Fazy 7) — 6a044ea
+- [x] 7.5 `StanLogowaniaTest` dowodzi pokazania dialogu przy awarii — dowód jednostkowy w `ExceptionHandlerTest.awariaZgloszonaPrzedRejestracjaOdbiornikowJestZbuforowanaIWypchnietaPrzyRejestracji` (odbiornik dialogu wywołany) oraz w `MainWindowTest.awariaLogowaniaZbuforowanaPrzedZmontowaniemGlownegoOknaTrafiaNaBelkePoZmontowaniu` (dialog otwarty z komunikatem awarii); położenie okna na wierzchu zostaje manualne, 7.9 (patrz aneks z 2026-12-29) — 6a044ea
+- [x] 7.6 `StanLogowaniaTest` dowodzi ciszy przy braku awarii — dowód w `MainWindowTest.brakZbuforowanejAwariiLogowaniaZostawiaBelkeStatusuMilczaca` (dawniej: `ShellTest`; patrz aneks Fazy 7), a brak dialogu pilnuje `MainWindowTest.zadenDialogNieZostajeOtwarty` — 6a044ea
 
 #### Manual
 
-- [x] 7.7 Inscenizacja czerwieni dla przypadku awarii — sonda: atrapa zawsze-sukces dała czerwień na `katalogLogowZastapionyPlikiemDajeAwarieSondyBezRzucania`; bufor: atrapa pustej metody dała czerwień na obu testach bufora w `ExceptionHandlerTest` (patrz sesja implementacji) — 6a044ea
+- [x] 7.7 Inscenizacja czerwieni dla przypadku awarii — test zapisywalności: atrapa zawsze-sukces dała czerwień na `katalogLogowZastapionyPlikiemDajeAwarieZapisuBezRzucaniaWyjatku`; bufor: atrapa pustej metody dała czerwień na obu testach bufora w `ExceptionHandlerTest` (patrz sesja implementacji) — 6a044ea
 - [x] 7.8 Dwa zielone przebiegi pod rząd dla testów UI — `MainWindowTest` (dawniej: `ShellTest`) dwa razy z rzędu, potem cały zestaw (46/46) dwa razy z rzędu — 6a044ea
 - [x] 7.9 Wymuszona realna awaria — aplikacja startuje, pokazuje dialog i komunikat na belce — potwierdzone przez usera na żywej aplikacji (`icacls` deny na `log\mysmaug.log`, `WD`), po poprawkach: kolejności pokazania dialogu (aneks „dialog nie pokazywał się..."), treści nagłówka i treści dialogu (aneks „komunikat awarii logowania...") — 6a044ea
 - [x] 7.10 Po przywróceniu uprawnień aplikacja startuje cicho — potwierdzone przez usera (`icacls /remove:d`, potem cichy start) — 6a044ea

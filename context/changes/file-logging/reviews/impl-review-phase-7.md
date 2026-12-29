@@ -99,7 +99,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
 - **Location**: context/changes/file-logging/plan.md, src/main/java/hexatorn/mysmaug/logging/ExceptionHandler.java:130-136, src/test/units/hexatorn/mysmaug/logging/LoggingTest.java
 - **Detail**: Plan mówi o komunikacie „Prawdopodobnie brak praw…”, kod pokazuje „Błąd zapisu do logu…”. Nieaktualne nazwy metod w aneksie (`zbadajZapisywalnosc`, `wynikSondy`). „Sonda” została w `LoggingTest`. Javadoc wymienia testy, które nie używają wspólnej instancji. Wiersze Progress 3.3-3.6 nie mówią o przeniesieniu testów rotacji. Dowody 7.5 i 7.6 są słabsze niż deklarowane.
 - **Fix**: Uzupełnić plan aneksem i dopiskami w Progress, poprawić Javadoc i dokończyć rename.
-- **Decision**: PENDING
+- **Decision**: FIXED — zmiana nazwy „sonda” na „test zapisywalności” w `LoggingTest` i `plan.md`, poprawiony opis komunikatu błędu zapisu i nazwy metod, Javadoc `zresetujDlaTestu`, dopisek o miejscu testów rotacji plików logu i mocniejsze dowody 7.5 i 7.6 (po F4). Raporty z review zostają w pierwotnym brzmieniu.
 
 ### F8 — Dialog błędu nie ma właściciela okna
 
