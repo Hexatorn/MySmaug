@@ -1,6 +1,5 @@
 package hexatorn.mysmaug.logging;
 
-import hexatorn.mysmaug.app.MySmaugApplication;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,11 +8,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.BufferedWriter;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,11 +17,10 @@ import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static hexatorn.mysmaug.logging.LogTestSupportTools.BAJTOW_NA_MB;
+import static hexatorn.mysmaug.logging.LogTestSupportTools.WZORZEC_ARCHIWUM;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -44,14 +39,12 @@ import static org.assertj.core.api.Assertions.assertThatCode;
  * <p>Dokłada też dowód, że {@link LogRotation} archiwizuje zbyt duży plik logu (zmienia jego nazwę) wyłącznie
  * przy starcie aplikacji — bez podmiany pliku w trakcie działania sesji. Jest tu z tego samego
  * powodu co test zapisywalności: logicznie to wciąż „czy logowanie działa". Pracuje na realnym progu 1 MB — tej samej wartości, której użyje
- * produkcja. Fixture 1 MB jest tworzony raz w {@code @BeforeAll} i kopiowany w miejsce testu, żeby
- * nie generować megabajta danych przy każdym teście. Katalog roboczy leży pod
- * {@code target/test-logs/rotation/}.
+ * produkcja. Gotowy plik 1 MB pochodzi z {@link LogTestSupportTools} i jest kopiowany w miejsce
+ * testu. Katalog roboczy leży pod {@code target/test-logs/rotation/}.
  *
- * <p>Testy wołające {@link LogRotation} wprost dowodzą samego mechanizmu, na pliku, którego nikt
- * nie trzyma otwartego. Że rotacja działa przy starcie aplikacji — czyli że nic nie otwiera pliku
- * przed nią — dowodzi {@code startAplikacjiRotujeZaDuzyPlikLogu}, uruchamiający start w osobnym
- * procesie Javy.
+ * <p>Testy rotacji wołają {@link LogRotation} wprost, więc dowodzą samego mechanizmu, na pliku,
+ * którego nikt nie trzyma otwartego. Nie dowodzą, że nic nie otwiera pliku przed rotacją przy
+ * starcie aplikacji.
  *
  * <p>Bez uruchamiania toolkitu JavaFX, bez {@code @Tag("ui")}.
  */
@@ -64,13 +57,9 @@ class LoggingTest {
     private static final String DIAKRYTYKI = "ą ć ę ł ń ó ś ź ż Ą Ć Ę Ł Ń Ó Ś Ź Ż";
 
     private static final double PROG_MB = 1.0;
-    private static final long BAJTOW_NA_MB = 1_048_576L;
     private static final int LIMIT_ARCHIWALNYCH = 2;
 
     private static final Path KATALOG_BAZOWY_ROTACJI = Path.of("target", "test-logs", "rotation");
-
-    /** Musi zgadzać się ze wzorcem, który generuje {@code LogRotation} dla pliku {@code mysmaug.log}. */
-    private static final Pattern WZORZEC_ARCHIWUM = Pattern.compile("mysmaug-\\d{8}_\\d{6}\\.log");
 
     private static Path fixture1MB;
 
@@ -79,18 +68,7 @@ class LoggingTest {
 
     @BeforeAll
     static void utworzFixture1MB() throws IOException {
-        Files.createDirectories(KATALOG_BAZOWY_ROTACJI);
-        fixture1MB = KATALOG_BAZOWY_ROTACJI.resolve("fixture-1mb.log");
-        if (Files.notExists(fixture1MB) || Files.size(fixture1MB) < BAJTOW_NA_MB) {
-            String linia = "x".repeat(999) + System.lineSeparator();
-            try (BufferedWriter writer = Files.newBufferedWriter(fixture1MB, StandardCharsets.UTF_8)) {
-                long zapisanoBajtow = 0;
-                while (zapisanoBajtow < BAJTOW_NA_MB) {
-                    writer.write(linia);
-                    zapisanoBajtow += linia.getBytes(StandardCharsets.UTF_8).length;
-                }
-            }
-        }
+        fixture1MB = LogTestSupportTools.fixture1MB();
     }
 
     @BeforeEach
@@ -364,92 +342,6 @@ class LoggingTest {
                 .as("Plik z niemożliwą datą nie może zajmować miejsca w limicie %d — %s powinno przetrwać",
                         LIMIT_ARCHIWALNYCH, nowsze)
                 .isRegularFile();
-    }
-
-    /**
-     * Windows nie pozwala przenieść pliku otwartego do zapisu, a porażka rotacji jest połykana,
-     * więc zbyt wczesne uruchomienie Logbacka nie daje żadnego objawu poza rosnącym plikiem.
-     * Start biegnie w osobnym procesie Javy, bo błąd zależy od kolejności ładowania klas, a w JVM
-     * testów Logback bywa już uruchomiony przez wcześniejsze testy. Katalogiem roboczym procesu
-     * jest katalog tymczasowy, więc test nie dotyka {@code log/} w projekcie.
-     */
-    // TODO: przy uruchamianiu projektu na Linuksie sprawdzić, czy ten test nadal czerwienieje, gdy
-    //  log zostaje otwarty przed rotacją. Linux pozwala przenieść otwarty plik, więc archiwum
-    //  powstanie mimo błędu, a Logback będzie pisał dalej do przeniesionego pliku. Objawem powinien
-    //  być brak aktywnego mysmaug.log — w razie potrzeby dodać asercję na jego istnienie
-    //  z komunikatem nazywającym przyczynę.
-    @Test
-    void startAplikacjiRotujeZaDuzyPlikLogu(@TempDir Path katalogRoboczy)
-            throws IOException, InterruptedException {
-        Path katalogLogow = Files.createDirectories(katalogRoboczy.resolve("log"));
-        Path plikLogu = katalogLogow.resolve("mysmaug.log");
-        Files.copy(fixture1MB, plikLogu);
-
-        uruchomStartWOsobnymProcesie(katalogRoboczy);
-
-        List<String> pliki;
-        try (Stream<Path> zawartosc = Files.list(katalogLogow)) {
-            pliki = zawartosc.map(plik -> plik.getFileName().toString()).toList();
-        }
-        assertThat(pliki)
-                .as("Start aplikacji nie zarchiwizował pliku logu większego niż próg rotacji — coś"
-                        + " otworzyło plik (uruchomiło Logbacka) przed rotacją w init()")
-                .anyMatch(nazwa -> WZORZEC_ARCHIWUM.matcher(nazwa).matches());
-        assertThat(Files.size(plikLogu))
-                .as("Po rotacji aktywny plik logu powinien zaczynać się od nowa")
-                .isLessThan(BAJTOW_NA_MB);
-    }
-
-    /** Punkt wejścia osobnego procesu: ładuje aplikację i wykonuje sam {@code init()}. */
-    public static final class StartAplikacji {
-        public static void main(String[] args) {
-            new MySmaugApplication().init();
-        }
-    }
-
-    private static void uruchomStartWOsobnymProcesie(Path katalogRoboczy)
-            throws IOException, InterruptedException {
-        // Proces startuje modularnie, tak jak aplikacja (nagłówek diagnostyczny czyta wersję JavaFX
-        // z deskryptora modułu). Ścieżki przejęte z JVM testów, przerobione na bezwzględne, bo proces
-        // ma inny katalog roboczy. Klasy testowe doklejone do modułu przez --patch-module.
-        String sciezkaModulow = bezwzgledne(System.getProperty("jdk.module.path"));
-        String classpath = bezwzgledne(System.getProperty("java.class.path"));
-        Path klasyTestowe = Path.of("target", "test-classes").toAbsolutePath();
-        // Konfiguracja produkcyjna wskazana jawnie — bez tego wygrałby logback-test.xml, który
-        // pisze do innego pliku niż rotowany, i test przeszedłby mimo błędu.
-        Path konfiguracja = Path.of("src", "main", "resources", "logback.xml").toAbsolutePath();
-        Path wyjscie = katalogRoboczy.resolve("wyjscie-procesu.txt");
-
-        Process proces = new ProcessBuilder(
-                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Dlogback.configurationFile=" + konfiguracja,
-                "--module-path", sciezkaModulow,
-                "--class-path", classpath,
-                "--patch-module", "hexatorn.mysmaug=" + klasyTestowe,
-                "--module", "hexatorn.mysmaug/" + StartAplikacji.class.getName())
-                .directory(katalogRoboczy.toFile())
-                .redirectErrorStream(true)
-                .redirectOutput(wyjscie.toFile())
-                .start();
-
-        boolean zakonczony = proces.waitFor(60, TimeUnit.SECONDS);
-        if (!zakonczony) {
-            proces.destroyForcibly().waitFor();
-        }
-        assertThat(zakonczony)
-                .as("Osobny proces ze startem aplikacji nie zakończył się w 60 s")
-                .isTrue();
-        assertThat(proces.exitValue())
-                .as("Start aplikacji w osobnym procesie się nie powiódł:%n%s",
-                        Files.readString(wyjscie, Charset.defaultCharset()))
-                .isZero();
-    }
-
-    /** Zamienia listę ścieżek rozdzielonych separatorem systemowym na ścieżki bezwzględne. */
-    private static String bezwzgledne(String sciezki) {
-        return Stream.of(sciezki.split(Pattern.quote(File.pathSeparator)))
-                .map(sciezka -> Path.of(sciezka).toAbsolutePath().toString())
-                .collect(Collectors.joining(File.pathSeparator));
     }
 
     private Path utworzArchiwum(String nazwa, Instant czasModyfikacji) throws IOException {

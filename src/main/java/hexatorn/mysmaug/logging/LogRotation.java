@@ -99,6 +99,9 @@ public final class LogRotation {
         // w przytnijArchiwa, zamiast polegać na czasie modyfikacji pliku (patrz Javadoc tamtej metody).
         // Zakresy pól: rok inny niż 0000, miesiąc 01-12, dzień 01-31, godzina 00-23, minuta i sekunda
         // 00-59. Grupy wewnętrzne są nieprzechwytujące (?:...), więc cały znacznik to nadal grupa 1.
+        // Po zmianie któregoś z poniższych fragmentów zaktualizuj także kopię wzorca w testach:
+        // LogTestSupportTools.WZORZEC_ARCHIWUM (src/test). Kompilator ani testy nie wskażą same,
+        // że obie wersje się rozjechały.
         String data = "(?!0000)\\d{4}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])";
         String godzina = "(?:[01]\\d|2[0-3])[0-5]\\d[0-5]\\d";
         return Pattern.compile(rdzen + "-(" + data + "_" + godzina + ")" + rozszerzenie);
