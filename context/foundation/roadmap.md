@@ -3,7 +3,7 @@ project: "MySmaug"
 version: 1
 status: draft
 created: 2026-06-12
-updated: 2026-11-11
+updated: 2026-12-30
 prd_version: 2
 main_goal: learn
 top_blocker: capacity
@@ -30,7 +30,7 @@ Para prowadząca wspólny budżet domowy nie potrafi wiarygodnie odpowiedzieć "
 | ID    | Change ID (ID zmiany)         | Outcome (Rezultat, „user can …")                                     | Prerequisites (Wymagania wstępne) | PRD refs (Odniesienia do PRD)     | Status   |
 | ----- | ----------------------------- | -------------------------------------------------------------------- | ---------------- | --------------------------------- | -------- |
 | F-01  | testable-domain-harness       | (foundation) logika domeny/agregacji testowalna headless, bramka testów zielona | —      | Success Criteria, NFR durability  | ✅ done     |
-| F-02  | file-logging                  | (foundation) błędy i zdarzenia logowane do pliku obok aplikacji      | —                | NFR durability                    | ⚪ ready    |
+| F-02  | file-logging                  | (foundation) błędy i zdarzenia logowane do pliku obok aplikacji      | —                | NFR durability                    | ✅ done     |
 | F-03  | portable-persistence-baseline | (foundation) połączenie SQLite ze ścieżki w configu aplikacji (lub brak), atomic write, restart-safe, init schematu na żądanie | —  | NFR durability, NFR portability, FR-005, FR-006, FR-023 | ⚪ ready    |
 | F-04  | portable-app-packaging        | (foundation) app-image uruchamialny z portable media bez instalatora | —                | NFR portability                   | ⚪ ready    |
 | F-05  | view-navigation-shell         | (foundation) główne okno (dawniej: shell) + ostylowany sidebar + przełączanie widoków na pustych mountach | —                | Business Logic (nawigacja), NFR Localization | ✅ done     |
@@ -107,7 +107,7 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Minimalny kontrakt: jeden logger do pliku + handler uncaught-exception, bez metryk/dashboardów (poza zakresem). Ryzyko = rozrost w pełną obserwowalność; trzymać przy diagnostyce dwóch ścieżek (zapis, wątek UI).
-- **Status:** ready
+- **Status:** done
 
 ### ⚪ F-03: Przenośna persystencja danych
 
@@ -351,3 +351,4 @@ Co jest już na miejscu w kodzie na dzień `2026-06-12` (automatycznie zbadane +
 
 - **F-05: (foundation) główny kontener aplikacji z trwałym, ostylowanym sidebarem (rail + buttony z labelami + ikony, STAŁA szerokość) + mechanizm przełączania środkowego obszaru widoku, zademonstrowany na 2-3 pustych panelach-placeholderach (mountach).** — Archived 2026-06-21 → `context/archive/2026-06-14-view-navigation-shell/`. Lesson: —.
 - **F-01: (foundation) logika domeny i agregacji jest wydzielona od wątku JavaFX i daje się uruchamiać oraz testować headless; konwencja testów JUnit ustalona, pierwszy test zielony.** — Archived 2026-07-28 → `context/archive/2026-06-22-testable-domain-harness/`. **Zakres dowieziony częściowo — Outcome wyżej cytowany dosłownie za pierwotnym zapisem, nie za stanem faktycznym:** dowieziony jest harness (surefire 3.5.5, AssertJ, TestFX 4.0.18) wraz z konwencją w `test-plan.md` §6.1/§6.3 i zielonym zestawem. **Ziarno domeny nie powstało** — w repo nie było logiki bez JavaFX, a atrapa modelu wyprzedzałaby decyzje S-01, więc ryzyka #1 (seed) i #5 zostają bez pokrycia do S-01 (`test-plan.md` §3). **Headless jest niemożliwy** na JFX 25 (brak buildu Monocle) — testy widoków chodzą na realnym ekranie; re-ewaluacja przy JavaFX 26 (`test-plan.md` §7). Lesson: —.
+- **F-02: (foundation) błędy i kluczowe zdarzenia trafiają do pliku logu obok aplikacji; nieobsłużone wyjątki wątku JavaFX są przechwytywane i logowane.** — Archived 2026-12-30 → `context/archive/2026-07-29-file-logging/`. Lesson: —.
