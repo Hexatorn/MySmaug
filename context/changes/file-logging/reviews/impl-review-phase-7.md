@@ -59,7 +59,7 @@ Kompilacja OK, testy 50/50. Znaleziska pochodzą z analizy kodu; żadnego nie od
   - Tradeoff: Luka zostaje.
   - Confidence: HIGH — zmiana tylko w dokumencie.
   - Blind spot: None significant.
-- **Decision**: PENDING
+- **Decision**: FIXED — Fix B (aneks w planie z 2026-12-29) oraz naprawa tłumienia: klasa wyjątku trafia do tłumionych dopiero, gdy jest komu pokazać dialog. Test `ExceptionHandlerTest.wyjatekPrzedRejestracjaOdbiornikaNieTlumiDialoguDlaTejKlasy`: czerwony przed poprawką, zielony po niej.
 
 ### F4 — Test UI otwiera dialog i go nie zamyka
 

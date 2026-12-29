@@ -1334,6 +1334,19 @@ Nowe/rozszerzone testy: `LoggingTest.katalogLogowZastapionyPlikiemDajeAwarieSond
 `MainWindowTest.dialogAwariiLogowaniaNieObiecujePelnegoZapisuWPlikuLogu` (dawniej: `ShellTest`). Dwa zielone przebiegi
 potwierdzone.
 
+### Aneks (2026-12-29): bufor obejmuje tylko awarię logowania
+
+Zawęża aneks z 2026-08-02 („bufor uogólniony na `ExceptionHandler`") do stanu kodu:
+
+- Buforowana jest wyłącznie awaria logowania (`zglosAwarieLogowania`). Zwykły wyjątek zgłoszony
+  przed rejestracją odbiorników trafia tylko do logu.
+- Powód: aplikacja nie uruchamia dziś własnych wątków, a wyjątek w `init()` albo `start()`
+  przerywa start, więc nie ma okna, na którym można by go pokazać.
+- Taki wyjątek nie tłumi dialogu: klasa trafia do tłumionych dopiero wtedy, gdy jest komu pokazać
+  dialog. Dowód: `ExceptionHandlerTest.wyjatekPrzedRejestracjaOdbiornikaNieTlumiDialoguDlaTejKlasy`.
+- Temat wraca przy pierwszym wątku w tle (np. baza danych w F-03). Wtedy do rozstrzygnięcia, czy
+  wystarczy zapamiętać jeden wyjątek, czy potrzebna jest lista.
+
 ### Changes Required
 
 #### 0. Izolacja testowa handlera (krok wstępny, przed punktem 1)
