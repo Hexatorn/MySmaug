@@ -47,4 +47,19 @@ public final class LogTestSupportTools {
         }
         return FIXTURE_1MB;
     }
+
+    /**
+     * Wykonuje akcję i zwraca tylko tekst, który w jej trakcie został dopisany do pliku (UTF-8).
+     * Plik logu testów jest dopisywany między przebiegami, więc asercja na całej jego treści
+     * przeszłaby na starym wpisie. Gdy pliku po akcji nie ma, zwraca pusty tekst.
+     */
+    public static String trescDopisanaPrzez(Path plik, Runnable akcja) throws IOException {
+        int rozmiarPrzed = Files.exists(plik) ? (int) Files.size(plik) : 0;
+        akcja.run();
+        if (Files.notExists(plik)) {
+            return "";
+        }
+        byte[] bajty = Files.readAllBytes(plik);
+        return new String(bajty, rozmiarPrzed, bajty.length - rozmiarPrzed, StandardCharsets.UTF_8);
+    }
 }

@@ -7,8 +7,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,9 +29,8 @@ class DiagnosticsTest {
 
     @Test
     void naglowekZawieraWszystkiePolaZamowione() throws IOException {
-        Diagnostics.zalogujNaglowekStartowy(TEST_LOG);
-
-        String tresc = Files.readString(PLIK_LOGU, StandardCharsets.UTF_8);
+        String tresc = LogTestSupportTools.trescDopisanaPrzez(PLIK_LOGU,
+                () -> Diagnostics.zalogujNaglowekStartowy(TEST_LOG));
 
         assertThat(tresc)
                 .as("Brak wersji aplikacji w nagłówku")
@@ -67,9 +64,8 @@ class DiagnosticsTest {
 
     @Test
     void koniecSesjiMaOsobnyZnacznik() throws IOException {
-        Diagnostics.zalogujZakonczenieSesji(TEST_LOG);
-
-        String tresc = Files.readString(PLIK_LOGU, StandardCharsets.UTF_8);
+        String tresc = LogTestSupportTools.trescDopisanaPrzez(PLIK_LOGU,
+                () -> Diagnostics.zalogujZakonczenieSesji(TEST_LOG));
 
         assertThat(tresc)
                 .as("Brak wpisu o zakończeniu sesji — bez niego brak w logu wpisu 'koniec' jest sam"
@@ -81,9 +77,8 @@ class DiagnosticsTest {
     void naglowekUzywaLoggeraWolajacego() throws IOException {
         Logger loggerKlasyInicjalizujacej = LoggerFactory.getLogger("hexatorn.mysmaug.app.KlasaInicjalizujacaTest");
 
-        Diagnostics.zalogujNaglowekStartowy(loggerKlasyInicjalizujacej);
-
-        String tresc = Files.readString(PLIK_LOGU, StandardCharsets.UTF_8);
+        String tresc = LogTestSupportTools.trescDopisanaPrzez(PLIK_LOGU,
+                () -> Diagnostics.zalogujNaglowekStartowy(loggerKlasyInicjalizujacej));
 
         assertThat(tresc)
                 .as("Wpis ma nieść nazwę loggera wołającego (klasy inicjalizującej aplikację), nie loggera"

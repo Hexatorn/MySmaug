@@ -88,19 +88,17 @@ class LoggingTest {
 
         // Wiodąca pusta linia odsuwa prefiks logu (znacznik czasu, poziom, logger) od treści —
         // ta sama technika co w Diagnostics, żeby linie w pliku miały spójną, wąską szerokość.
-        log.info("""
+        String tresc = LogTestSupportTools.trescDopisanaPrzez(PLIK_LOGU, () -> log.info("""
 
                 Test kodowania UTF-8
                 Znacznik   : {}
                 Diakrytyki : {}
-                """, znacznik, DIAKRYTYKI);
+                """, znacznik, DIAKRYTYKI));
 
         assertThat(PLIK_LOGU)
                 .as("Plik logu nie powstał — appender plikowy nie zadziałał albo pisze gdzie indziej niż %s",
                         PLIK_LOGU)
                 .isRegularFile();
-
-        String tresc = Files.readString(PLIK_LOGU, StandardCharsets.UTF_8);
 
         assertThat(tresc)
                 .as("Plik logu istnieje, ale nie ma w nim wpisu z tego przebiegu — komunikat nie dojechał"
