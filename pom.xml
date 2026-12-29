@@ -135,7 +135,30 @@
     </dependencies>
 
     <build>
+        <!-- Testy leżą w dwóch katalogach źródeł: units/ (pakiety lustrzane do kodu) i integration/
+             (testy obejmujące kilka pakietów). Maven sam obsługuje jeden katalog, drugi dokłada
+             build-helper niżej. -->
+        <testSourceDirectory>src/test/units</testSourceDirectory>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.9.0</version>
+                <executions>
+                    <execution>
+                        <id>add-integration-test-source</id>
+                        <phase>generate-test-sources</phase>
+                        <goals>
+                            <goal>add-test-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>src/test/integration</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
